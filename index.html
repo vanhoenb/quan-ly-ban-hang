@@ -3764,7 +3764,7 @@ html.glass.dark .choices.is-open .choices__inner {
                 </div>
                 <p id="login-bio-hint" class="lg-hint hidden">Hoặc chạm biểu tượng vân tay để đăng nhập nhanh</p>
             </form>
-            <p class="lg-foot">Phiên bản v89 · Đăng nhập lại mỗi lần mở để bảo mật</p>
+            <p class="lg-foot">Phiên bản v92 · Đăng nhập lại mỗi lần mở để bảo mật</p>
         </div>
     </div>
   </div>
@@ -10582,6 +10582,21 @@ async function manageBiometricLogin() {
         Swal.fire({ icon: 'success', title: 'Đã bật đăng nhập vân tay / khuôn mặt', text: 'Lần sau bấm nút "Đăng nhập bằng vân tay / khuôn mặt" ở màn hình đăng nhập.', timer: 2500, showConfirmButton: false });
     } catch (e) { Swal.fire('Chưa bật được', __bioErrorText(e, 'bật'), 'warning'); }
 }
+async function __bioOfferReset(username) {
+    // Khóa vân tay trên điện thoại có thể đã mất (đổi vân tay/khóa màn hình, xóa dữ liệu trình duyệt, đổi tài khoản Google...)
+    // trong khi phần mềm vẫn nhớ -> báo "không có khóa truy cập". Cho phép xóa khóa cũ để tạo lại.
+    const r = await Swal.fire({
+        icon: 'question',
+        title: 'Không đăng nhập được bằng vân tay?',
+        html: 'Nếu máy báo <b>"không có khóa truy cập nào"</b>, khóa vân tay cũ đã bị mất trên thiết bị này.<br>Xóa khóa cũ, đăng nhập bằng mật khẩu rồi bật lại vân tay?',
+        showCancelButton: true, confirmButtonText: 'Xóa khóa cũ & cài lại', cancelButtonText: 'Để nguyên'
+    });
+    if (!r.isConfirmed) return;
+    const m = __bioLoad(); delete m[username]; __bioSave(m);
+    try { localStorage.removeItem('pos_bio_declined_' + username); } catch (_) { }
+    try { refreshBiometricButton(); } catch (_) { }
+    Swal.fire({ icon: 'info', title: 'Đã xóa khóa cũ', text: 'Hãy đăng nhập bằng mật khẩu, máy sẽ hỏi bật lại vân tay.', confirmButtonText: 'OK' });
+}
 async function loginWithBiometric() {
     const btn = document.getElementById('login-bio-btn');
     const username = (btn && btn.dataset.user) || __bioPickUsername();
@@ -10625,6 +10640,7 @@ async function loginWithBiometric() {
         goToFirstAllowedPage(userObj);
     } catch (e) {
         showErr((e && (e.name === 'NotAllowedError' || e.name === 'AbortError' || e.name === 'SecurityError' || e.name === 'NotSupportedError')) ? __bioErrorText(e, 'đăng nhập') : ((e && e.message) || 'Đăng nhập bằng vân tay / khuôn mặt thất bại!'));
+        if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) { try { __bioOfferReset(username); } catch (_) { } }
     } finally {
         if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
     }
@@ -19461,10 +19477,14 @@ async function editInvoiceFromHistory(docId) {
         // Điền lại giỏ hàng đúng dữ liệu phiếu cũ
         sellCart = (data.items || []).map(i => {
             const qty = parseFloat(i.qty) || 0;
-            const price = parseFloat(i.price) || 0;
+            // Dòng đã bị chiết khấu: trả về GIÁ GỐC + bỏ ghi chú "CK x% (gốc ...)" để chiết khấu tính lại đúng, không bị giảm 2 lần.
+            const __op = parseFloat(i.origPrice) || 0;
+            const __wasDisc = __op > 0 && !!i.discountPct;
+            const price = __wasDisc ? __op : (parseFloat(i.price) || 0);
+            const __note = __wasDisc ? String(i.note || '').replace(/(?:\s*\|\s*)?CK [\d.,]+% \(gốc [^)]*\)\s*$/, '') : (i.note || '');
             return {
                 name: i.name, unit: i.unit || 'Cái', qty: qty, price: price, vat: i.vat || 0,
-                taxAmount: i.taxAmount || 0, note: i.note || '', total: qty * price,
+                taxAmount: i.taxAmount || 0, note: __note, total: qty * price,
                 // QUAN TRỌNG: phải giữ lại đúng các cờ này từ dữ liệu gốc - nếu để rơi mất khi
                 // nạp lại giỏ hàng để sửa, dòng "Đổi date" sẽ bị hiểu nhầm thành sản phẩm bán
                 // bình thường lúc lưu lại (mất đúng trạng thái còn hạn/hết hạn của nó, dù về
@@ -19491,6 +19511,13 @@ async function editInvoiceFromHistory(docId) {
         renderSellCart();
         if (typeof updateGrandTotal === 'function')
             updateGrandTotal();
+        // Nạp lại chiết khấu của phiếu (nếu có) vào ô Chiết khấu để xem/sửa được
+        window.__editingSaleHadDiscount = !!(data.discount && data.discount.value > 0);
+        if (window.__editingSaleHadDiscount) {
+            setVal('sell-disc-type', data.discount.type === 'amt' ? 'amt' : 'pct');
+            setVal('sell-disc-val', data.discount.value);
+            if (window.__setSellDiscount) window.__setSellDiscount();
+        }
         // Hiện banner báo đang sửa phiếu + đổi chữ nút lưu cho rõ
         const banner = document.getElementById('edit-sale-banner');
         const bannerId = document.getElementById('edit-sale-banner-id');
@@ -19635,6 +19662,7 @@ async function adminEditPastInvoiceInfo(docId) {
 }
 // Thoát chế độ sửa phiếu (do bấm "Hủy sửa", hoặc sau khi lưu cập nhật thành công)
 function exitEditSaleMode() {
+    window.__editingSaleHadDiscount = false;
     window.__editingSaleId = null;
     window.__editingSaleOriginalItems = null;
     window.__editingSaleOriginalTotal = 0;
@@ -19713,6 +19741,9 @@ async function updateExistingSale() {
             }
             return { ...i, dateSwap: false, dateSwapStatus: null };
         });
+        // Chiết khấu trên đơn (khi sửa phiếu): áp lại giống lúc bán mới, từ giá gốc.
+        const __disc = window.__applySellDiscount ? window.__applySellDiscount(itemsToSave) : null;
+        if (__disc) itemsToSave = __disc.items;
         let subTotalAll = 0;
         let taxableSubTotal = 0;
         itemsToSave.forEach(i => {
@@ -19736,6 +19767,7 @@ async function updateExistingSale() {
             priceType: priceType,
             vatRate: vatRate,
             total: grandTotal,
+            ...(__disc ? { discount: __disc.meta } : (window.__editingSaleHadDiscount ? { discount: firebase.firestore.FieldValue.delete() } : {})),
             date: window.__editingSaleOriginalDate || firebase.firestore.FieldValue.serverTimestamp()
         };
         if (window.__firestoreReadUnavailable) {
@@ -35539,7 +35571,7 @@ html.dark .v56-tb th{background:#1e293b;color:#94a3b8}
     var isDateLine = function (i) { var n = String(i.note || '').toLowerCase(); return !!i.dateSwap || n.indexOf('date') >= 0 || n.indexOf('đate') >= 0; };
     window.__calcSellDiscount = function (items) {
         var d = window.__sellDiscount, zero = { amount: 0, base: 0, ratio: 0 };
-        if (!d || window.__editingSaleId) return zero;
+        if (!d) return zero;
         var base = 0;
         (items || []).forEach(function (i) {
             if (i.isShipping || isDateLine(i)) return;
@@ -37003,7 +37035,7 @@ html:not(.dark) body #page-home .home-charts-grid > div:not(#_a):not(#_b):not(#_
   html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-on="1"]{color:var(--nc)!important}
   html.dark body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-on="1"]{color:color-mix(in srgb,var(--nc) 60%,#fff)!important}
   /* nút Bán hàng nổi giữa */
-  html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"]{color:#e11d48!important}
+  html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"]{color:#e11d48!important;padding-top:32px!important}
   html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"] > svg,html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"] > i{position:absolute;top:-28px;left:50%;transform:translateX(-50%);width:58px!important;height:58px!important;box-sizing:border-box;padding:16px;margin:0!important;border-radius:50%;background:linear-gradient(160deg,#fb7185,#e11d48);color:#fff!important;border:5px solid #fff;box-shadow:0 10px 20px rgba(225,29,72,.5)}
   html.dark body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"] > svg,html.dark body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"] > i{border-color:#0f172a}
   html body #mobile-bottom-nav#mobile-bottom-nav .nav-btn[data-navbtn="page-sell"][data-on="1"] > svg{box-shadow:0 0 0 4px rgba(225,29,72,.20),0 10px 20px rgba(225,29,72,.55)}
@@ -37013,11 +37045,11 @@ html:not(.dark) body #page-home .home-charts-grid > div:not(#_a):not(#_b):not(#_
   html body #more-menu-list#more-menu-list.hidden{display:none!important}
   html body #more-menu-list#more-menu-list:not(.hidden){display:grid!important}
   html body #more-menu-list#more-menu-list::before{content:"";grid-column:1/-1;width:42px;height:4px;border-radius:9px;background:#cbd5e1;margin:0 auto 2px}
-  html body #more-menu-list#more-menu-list > button{--c:#64748b;flex-direction:column;align-items:center;justify-content:center;gap:0!important;width:auto!important;padding:10px 4px 8px!important;border-radius:16px!important;font-size:11px!important;font-weight:800!important;text-align:center!important;line-height:1.15;background:color-mix(in srgb,var(--c) 12%,#fff)!important;background-image:none!important;color:color-mix(in srgb,var(--c) 85%,#000)!important;border:1.5px solid color-mix(in srgb,var(--c) 30%,#fff)!important;box-shadow:none!important}
+  html body #more-menu-list#more-menu-list > button{flex-direction:column;align-items:center;justify-content:center;gap:0!important;width:auto!important;padding:10px 4px 8px!important;border-radius:16px!important;font-size:11px!important;font-weight:800!important;text-align:center!important;line-height:1.15;background:color-mix(in srgb,var(--c,#64748b) 12%,#fff)!important;background-image:none!important;color:color-mix(in srgb,var(--c,#64748b) 85%,#000)!important;border:1.5px solid color-mix(in srgb,var(--c,#64748b) 30%,#fff)!important;box-shadow:none!important}
   html body #more-menu-list#more-menu-list > button:not(.hidden){display:flex!important}
   html body #more-menu-list#more-menu-list > button.hidden{display:none!important}
-  html.dark body #more-menu-list#more-menu-list > button{background:color-mix(in srgb,var(--c) 18%,#0f172a)!important;color:color-mix(in srgb,var(--c) 40%,#fff)!important;border-color:color-mix(in srgb,var(--c) 40%,#0f172a)!important}
-  html body #more-menu-list#more-menu-list > button > svg,html body #more-menu-list#more-menu-list > button > i{width:38px!important;height:38px!important;padding:9px;box-sizing:border-box;border-radius:13px;margin:0 0 5px!important;color:#fff!important;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff),var(--c));box-shadow:0 5px 10px -3px color-mix(in srgb,var(--c) 60%,transparent);filter:none!important}
+  html.dark body #more-menu-list#more-menu-list > button{background:color-mix(in srgb,var(--c,#64748b) 18%,#0f172a)!important;color:color-mix(in srgb,var(--c,#64748b) 40%,#fff)!important;border-color:color-mix(in srgb,var(--c,#64748b) 40%,#0f172a)!important}
+  html body #more-menu-list#more-menu-list > button > svg,html body #more-menu-list#more-menu-list > button > i{width:38px!important;height:38px!important;padding:9px;box-sizing:border-box;border-radius:13px;margin:0 0 5px!important;color:#fff!important;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#64748b) 70%,#fff),var(--c,#64748b));box-shadow:0 5px 10px -3px color-mix(in srgb,var(--c,#64748b) 60%,transparent);filter:none!important}
   #more-menu-list > button[onclick*="page-inventory"]{--c:#2563eb}
   #more-menu-list > button[onclick*="page-stocktake"]{--c:#0d9488}
   #more-menu-list > button[onclick*="page-report"]{--c:#0ea5e9}
@@ -37071,3 +37103,411 @@ html:not(.dark) body #page-home .home-charts-grid > div:not(#_a):not(#_b):not(#_
 })();
 </script>
 
+<style id="m-v70-css">
+/* ===== v90: sửa theo góp ý - thanh giỏ hàng đặc, Lịch sử HĐ / phiếu nhập gọn, sát mép 2 bên, ô doanh thu, số phiếu + khách 1 hàng (chỉ điện thoại, dưới 768px) ===== */
+@media (max-width:767.98px){
+  /* 1. Thanh giỏ hàng nổi: nền ĐẶC, dễ nhìn (không còn trong suốt kiểu kính) */
+  html body #mobile-cart-bar#mobile-cart-bar,html body #mobile-cart-bar-import#mobile-cart-bar-import,html body #mobile-cart-bar-sx#mobile-cart-bar-sx,html body #mobile-cart-bar-nl#mobile-cart-bar-nl{
+    background:#fff!important;background-color:#fff!important;background-image:none!important;opacity:1!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;z-index:700!important;
+    box-shadow:0 -6px 18px rgba(15,23,42,.30),0 2px 6px rgba(15,23,42,.12)!important}
+  html.dark body #mobile-cart-bar#mobile-cart-bar,html.dark body #mobile-cart-bar-import#mobile-cart-bar-import,html.dark body #mobile-cart-bar-sx#mobile-cart-bar-sx,html.dark body #mobile-cart-bar-nl#mobile-cart-bar-nl{background:#0f172a!important;background-color:#0f172a!important}
+
+  /* 2. Sát mép 2 bên cho các trang */
+  html body :is(#page-home,#page-import,#page-inventory,#page-stocktake,#page-sell,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management){padding-left:3px!important;padding-right:3px!important}
+
+  /* 3. Lịch sử HĐ: bộ lọc gọn - Tìm kiếm + Tháng cùng 1 hàng, ẩn nút Xuất Excel */
+  html body #page-history > div:has(> #hist-filter-row){padding:8px!important;border-radius:16px!important}
+  html body #hist-filter-row{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px!important}
+  html body #hist-filter-row > div{grid-column:span 3!important;min-width:0}
+  html body #hist-filter-row > div:last-child{display:none!important}
+  html body #hist-filter-row label{font-size:9px!important;margin-bottom:2px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html body #hist-filter-row :is(input,select){padding:6px 8px!important;font-size:13px!important;min-width:0}
+  html body #page-history > div.bg-white:not(:has(> #hist-filter-row)){border-radius:16px!important}
+
+  /* 4. Danh sách phiếu nhập: Tháng + Tìm kiếm 1 hàng, Từ ngày + Đến ngày 1 hàng, ẩn Xuất Excel */
+  html body #page-import > div[class*="flex-col-reverse"] > div:first-child > div{padding:8px!important;border-radius:16px!important}
+  html body #page-import > div[class*="flex-col-reverse"] > div:first-child h3[data-gb]{margin:-8px -8px 0!important;padding:9px 12px!important;border-radius:14px 14px 0 0!important}
+  html body #page-import > div[class*="flex-col-reverse"] > div:first-child > div > div.flex.flex-col{gap:8px!important;margin-bottom:8px!important;padding-bottom:8px!important}
+  html body #panel-import-filter{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;padding:8px!important}
+  html body #panel-import-filter > div{grid-column:span 1!important;min-width:0}
+  html body #panel-import-filter > div:nth-child(1){order:1}
+  html body #panel-import-filter > div:nth-child(4){order:2}
+  html body #panel-import-filter > div:nth-child(2){order:3}
+  html body #panel-import-filter > div:nth-child(3){order:4}
+  html body #panel-import-filter > #imp-export-wrap{display:none!important}
+  html body #panel-import-filter label{font-size:9px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  html body #panel-import-filter :is(input,select){padding:6px 8px!important;font-size:13px!important;min-width:0}
+
+  /* 5. Ô doanh thu trang chủ: số không còn đè lên icon */
+  html body #home-kpi-wrap#home-kpi-wrap div[class*="lg:grid-cols-4"] > div[onclick^="showDashboardDetail"]:not(#_x):not(#_y){display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:38px 6px 10px!important;min-height:102px;height:auto!important;overflow:hidden}
+  html body #home-kpi-wrap#home-kpi-wrap div[class*="lg:grid-cols-4"] > div[onclick^="showDashboardDetail"]:not(#_x):not(#_y) > div:first-child{top:5px!important;left:7px!important;width:24px!important;height:24px!important}
+  html body #home-kpi-wrap#home-kpi-wrap div[class*="lg:grid-cols-4"] > div[onclick^="showDashboardDetail"]:not(#_x):not(#_y) > p{font-size:10px!important;line-height:1.2;margin:0 0 2px!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html body #home-kpi-wrap#home-kpi-wrap div[class*="lg:grid-cols-4"] > div[onclick^="showDashboardDetail"]:not(#_x):not(#_y) > h3{display:block;width:100%;font-size:19px!important;line-height:1.15!important;white-space:nowrap;margin:0!important;text-align:center}
+  html body #home-kpi-wrap#home-kpi-wrap div[class*="lg:grid-cols-4"] > div[onclick^="showDashboardDetail"]:not(#_x):not(#_y) > span{font-size:10px!important;line-height:16px!important;margin-top:2px!important}
+
+  /* 6. Nhập kho: Số phiếu + Khách hàng cùng 1 hàng */
+  html body #panel-import-form .grid:has(> #imp-vendor-box){display:flex!important;flex-direction:row;gap:8px!important;align-items:flex-start}
+  html body #panel-import-form .grid:has(> #imp-vendor-box) > div:first-child{flex:1 1 34%;min-width:0}
+  html body #panel-import-form .grid:has(> #imp-vendor-box) > #imp-vendor-box{flex:1 1 60%;min-width:0}
+  html body #panel-import-form .grid:has(> #imp-vendor-box) label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+<script id="m-v70-js">
+(function () {
+    'use strict';
+    /* Tự thu nhỏ chữ số tiền ở 4 ô doanh thu cho vừa 1 dòng (số rất dài cũng không bị tràn) */
+    var ids = ['total-revenue', 'total-debt-summary', 'total-debt-ncc-summary', 'profit-summary'];
+    function fit(el) {
+        if (!el) return;
+        el.style.removeProperty('font-size');
+        if (window.innerWidth >= 768) return;
+        var fs = parseFloat(getComputedStyle(el).fontSize) || 19, guard = 0;
+        while (el.scrollWidth > el.clientWidth + 1 && fs > 11 && guard++ < 20) { fs -= 1; el.style.setProperty('font-size', fs + 'px', 'important'); }
+    }
+    function fitAll() { ids.forEach(function (id) { fit(document.getElementById(id)); }); }
+    var t = null;
+    function later() { clearTimeout(t); t = setTimeout(fitAll, 60); }
+    ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) new MutationObserver(later).observe(el, { childList: true, characterData: true, subtree: true });
+    });
+    window.addEventListener('resize', later);
+    window.addEventListener('orientationchange', later);
+    setTimeout(fitAll, 300); setTimeout(fitAll, 1500);
+})();
+</script>
+
+<style id="m-v71-css">
+/* ===== v91: TẤT CẢ các trang còn lại sát mép 2 bên trên điện thoại (Kho hàng, Kiểm kê, Danh mục SP, Khách hàng, Báo cáo, Sản xuất, Nguyên liệu, Lịch công việc, Quản lý) ===== */
+@media (max-width:767.98px){
+  html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="p-4"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="p-5"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="p-6"]:not(.fixed):not(.fixed *){padding:8px!important}
+  html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="px-4"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="px-5"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="px-6"]:not(.fixed):not(.fixed *){padding-left:8px!important;padding-right:8px!important}
+  html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mx-4"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mx-5"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mx-6"]:not(.fixed):not(.fixed *){margin-left:-8px!important;margin-right:-8px!important}
+  html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mt-4"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mt-5"]:not(.fixed):not(.fixed *),html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section,form)[class~="-mt-6"]:not(.fixed):not(.fixed *){margin-top:-8px!important}
+  html body :is(#page-inventory,#page-stocktake,#page-products-manage,#page-customers,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management){max-width:100%;overflow-x:clip}
+  /* Kiểm kê kho */
+  html body #page-stocktake .st-tools{padding:8px!important;gap:8px!important}
+  html body #page-stocktake .st-in{min-width:0!important;max-width:none!important;flex:1 1 100%!important}
+  html body #page-stocktake .st-foot{padding:6px 8px!important}
+  html body #page-stocktake .st-kpi{padding:8px 10px!important}
+  html body #page-stocktake .st-card{border-radius:16px!important}
+}
+</style>
+
+<style id="m-v72-css">
+/* ===== v92: BÁN HÀNG mẫu 3 (chia đôi màn hình) + NHẬP KHO mẫu 3 (phiếu dạng danh sách) - chỉ điện thoại (dưới 768px) ===== */
+@media (max-width:767.98px){
+  /* ---------- BÁN HÀNG ---------- */
+  html body #page-sell#page-sell > h2{display:none!important}
+  html body #mobile-cart-bar#mobile-cart-bar{display:none!important}
+  html body #page-sell#page-sell{padding-top:6px!important;padding-bottom:0!important;min-height:0!important}
+  html body #page-sell#page-sell > div.flex.flex-col{gap:0!important}
+  html body #page-sell#page-sell > div.flex.flex-col > div:first-child{height:auto!important}
+  html body #page-sell#page-sell #sell-panel-products{border-width:2px!important;padding:6px!important;border-radius:16px!important}
+  html body #page-sell#page-sell #sell-panel-products > div.flex.gap-2{margin-bottom:4px!important}
+  /* thẻ gọn 4 cột (nút ▦ để đổi 3 cột / 4 cột) */
+  html body #page-sell#page-sell #product-grid.grid-compact{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:2px!important}
+  html body #page-sell#page-sell #product-grid.grid-compact > div{height:56px!important;min-height:0!important;padding:4px 5px!important;border-radius:11px!important;overflow:hidden}
+  html body #page-sell#page-sell #product-grid.grid-compact > div p{font-size:8.5px!important;line-height:1.1!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  html body #page-sell#page-sell #product-grid.grid-compact > div button{display:none!important}
+  /* bảng giỏ + thanh toán: nổi cố định phía dưới (trên thanh menu) */
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2){position:fixed!important;left:0;right:0;bottom:66px;z-index:600;width:auto!important;height:auto!important;max-height:62dvh;overflow-y:auto;overscroll-behavior:contain;display:flex!important;flex-direction:column;gap:6px;background:rgba(255,255,255,.98);border-radius:22px 22px 0 0;padding:8px 10px 34px!important;box-shadow:0 -8px 22px rgba(15,23,42,.24)}
+  html.dark body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2){background:rgba(15,23,42,.98)}
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2) > *{margin-top:0!important;margin-bottom:0!important;flex:none}
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2)::before{content:"";align-self:center;width:38px;height:4px;border-radius:9px;background:#cbd5e1;flex:none;margin-bottom:2px}
+  html body #page-sell#page-sell #sell-panel-held{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important}
+  html body #page-sell#page-sell #held-orders-bar{padding:0!important}
+  html body #page-sell#page-sell #held-orders-bar button{padding:5px 11px!important;font-size:11px!important}
+  html body #m-cust-sum#m-cust-sum{padding:6px 10px!important;border-width:1.5px!important;border-radius:14px!important;font-size:11.5px!important}
+  html body #m-cust-sum .mcs-p{cursor:pointer}
+  /* giỏ hàng: bảng -> thẻ gọn */
+  html body #page-sell#page-sell #sell-cart-container{border:0!important;background:transparent!important;padding:0!important;height:auto!important;min-height:36px;max-height:min(150px,22dvh)!important;overflow-x:hidden!important;overflow-y:auto!important;flex:none!important}
+  html body #page-sell#page-sell #sell-cart-container table{display:block;min-width:0!important;width:100%}
+  html body #page-sell#page-sell #sell-cart-container thead{display:none}
+  html body #page-sell#page-sell #sell-cart-body{display:block}
+  html body #page-sell#page-sell #sell-cart-body tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto 30px;column-gap:6px;row-gap:3px;align-items:center;padding:5px 6px;margin-bottom:5px;border-radius:12px;border-bottom-width:0!important}
+  html body #page-sell#page-sell #sell-cart-body td{display:block;padding:0!important;width:auto!important;border:0!important;min-width:0}
+  html body #page-sell#page-sell #sell-cart-body td[colspan]{grid-column:1/-1;padding:8px!important;font-size:11px;text-align:center}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(1){grid-column:1/4;grid-row:1}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(6){grid-column:4;grid-row:1;justify-self:end}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(2){grid-column:1;grid-row:2}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(3){grid-column:2;grid-row:2}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(5){grid-column:3/5;grid-row:2;text-align:right;font-weight:900;color:#e11d48;font-size:12px;white-space:nowrap}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(4){grid-column:1/-1;grid-row:3;display:none}
+  html body #page-sell#page-sell #sell-cart-body tr.m-note > td:nth-child(4){display:block}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(1) > div{border:0!important;background:transparent!important;padding:0!important;font-size:11.5px!important;cursor:pointer}
+  html body #page-sell#page-sell #sell-cart-body input{height:30px;font-size:12px!important}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(3) input{text-align:right}
+  .m-stp{display:flex;align-items:center;gap:2px;background:#f1f5f9;border-radius:11px;padding:2px;width:max-content}
+  html.dark .m-stp{background:#1e293b}
+  .m-stp button{width:28px;height:28px;border-radius:9px;background:#fff;border:0;font-weight:900;color:#2563eb;font-size:16px;line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+  html.dark .m-stp button{background:#334155;color:#93c5fd}
+  html body #page-sell#page-sell #sell-cart-body .m-stp input{width:44px!important;height:28px!important;text-align:center!important;border:0!important;background:transparent!important;padding:0!important;font-weight:800;box-shadow:none!important}
+  html body #page-sell#page-sell #sell-cart-body td:not(#_a):not(#_b){box-shadow:none!important;background:transparent!important;border-radius:0!important}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(5) > div:not(#_a){border:0!important;background:transparent!important;padding:0!important;font-weight:900!important;color:#e11d48!important;text-align:right!important;font-size:12px!important}
+  html body #page-sell#page-sell #sell-cart-body tr > td:nth-child(6) button:not(#_a){width:28px!important;height:28px!important;min-height:0!important;padding:0!important;border-radius:9px!important}
+  html body #page-sell#page-sell #sell-panel-pay#sell-panel-pay:not(#_a):not(#_b):not(#_c){border:0!important;border-width:0!important;background:transparent!important;background-color:transparent!important;box-shadow:none!important}
+  /* thanh toán: tổng tiền + LƯU & IN cùng 1 hàng */
+  html body #page-sell#page-sell #sell-panel-pay{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px;border:0!important;background:transparent!important;padding:0!important}
+  html body #page-sell#page-sell #sell-discount-row{order:1;flex:1 1 0;min-width:0;display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;grid-template-columns:none!important;margin:0!important}
+  html body #page-sell#page-sell #sell-discount-row .sell-disc-card{display:none!important}
+  html body #page-sell#page-sell #sell-discount-row .sell-total-card{display:block!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;text-align:left!important}
+  html body #page-sell#page-sell #sell-discount-row .sell-card-title{font-size:9.5px!important;margin:0!important}
+  html body #page-sell#page-sell #cart-total-display{font-size:21px!important;line-height:1.1}
+  html body #page-sell#page-sell .sell-actions{display:contents!important}
+  html body #page-sell#page-sell .sell-act-save{order:2;flex:0 0 auto!important;width:auto!important;height:auto!important;min-height:0!important;padding:12px 18px!important;font-size:14px!important;border-radius:14px!important}
+  html body #page-sell#page-sell .sell-act-right{display:none!important}
+  /* bấm "Khách lẻ ▾" để mở rộng: chiết khấu + chọn Hóa Đơn/Phiếu/Zalo */
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2):has(#sell-panel-customer.m-open) #sell-discount-row{flex-basis:100%}
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2):has(#sell-panel-customer.m-open) #sell-discount-row .sell-disc-card{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap}
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2):has(#sell-panel-customer.m-open) .sell-act-save{flex:1 1 100%!important}
+  html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2):has(#sell-panel-customer.m-open) .sell-act-right{display:block!important;order:3;flex:1 1 100%}
+
+  /* ---------- NHẬP KHO: phiếu nhập dạng danh sách ---------- */
+  #m-imp-cart-head,#m-imp-add-btn,#m-imp-entry-head{display:none}
+  /* màn hình chính: ẩn các ô nhập tay cũ (đã có thẻ chọn + sửa ngay trong dòng) */
+  html body #page-import#page-import #panel-import-form > div.flex-1 > div:first-child{display:none!important}
+  html body #page-import#page-import:not(.m-entry) #panel-import-form #imp-picker{display:none!important}
+  html body #page-import#page-import #panel-import-form > div.flex-1 > div.mb-3:has(> #imp-name){display:none!important}
+  html body #page-import#page-import #panel-import-form > div.flex-1 > div:has(#imp-unit){display:none!important}
+  html body #page-import#page-import #panel-import-form > div.flex-1 > div:has(#imp-nsx){display:none!important}
+  html body #page-import#page-import:not(.m-entry) #m-imp-cart-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px;font-size:12px;font-weight:900;color:#475569}
+  html.dark body #m-imp-cart-head{color:#cbd5e1}
+  #m-imp-cart-head .mih-hsd{border:1.5px solid #fb923c;color:#c2410c;background:#fff7ed;border-radius:999px;padding:3px 11px;font-size:11px;font-weight:800}
+  html body #page-import#page-import:not(.m-entry) #m-imp-add-btn{display:block;width:100%;margin:0 0 8px;padding:12px;border-radius:14px;border:0;border-bottom:3px solid #4c1d95;background:linear-gradient(180deg,#8b5cf6,#6d28d9);color:#fff;font-weight:900;font-size:14px;letter-spacing:.02em}
+  html body #page-import#page-import:not(.m-entry) #m-imp-add-btn:active{transform:translateY(2px);border-bottom-width:1px}
+  /* dòng giỏ nhập kho -> thẻ */
+  html body #page-import#page-import #panel-import-form #cart-box{border:0!important;background:transparent!important;padding:0!important;min-height:0!important;max-height:none!important;overflow:visible!important;flex:none!important}
+  html body #page-import#page-import #cart-box .imp-ct{display:block;width:100%;min-width:0!important}
+  html body #page-import#page-import #cart-box .imp-ct thead{display:none}
+  html body #page-import#page-import #cart-box .imp-ct tbody{display:block}
+  html body #page-import#page-import #cart-box tr.imp-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 30px;gap:3px 6px;align-items:end;background:#fff;border-radius:14px;padding:8px 10px;margin-bottom:7px;border-left:5px solid var(--rc,#60a5fa);box-shadow:0 1px 4px rgba(15,23,42,.10)}
+  html.dark body #page-import#page-import #cart-box tr.imp-row{background:#1e293b}
+  html body #page-import#page-import #cart-box tr.imp-row > td{display:block;padding:0!important;border:0!important;min-width:0;width:auto!important}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(1){grid-column:1/4;grid-row:1;font-size:12px;font-weight:900}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(8){grid-column:4;grid-row:1;justify-self:end}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(2){grid-column:1;grid-row:2}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(3){grid-column:2;grid-row:2}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(4){grid-column:3;grid-row:2}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(5){grid-column:1;grid-row:3}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(6){grid-column:2;grid-row:3}
+  html body #page-import#page-import #cart-box tr.imp-row > td:nth-child(7){grid-column:3;grid-row:3}
+  html body #page-import#page-import #cart-box .imp-ct.hide-hsd td.c-hsd{display:none!important}
+  html body #page-import#page-import #cart-box tr.imp-row > td:not(#_a):not(#_b){box-shadow:none!important;background:transparent!important;border-radius:0!important}
+  #cart-box tr.imp-row > td:nth-child(2)::before{content:"Số lượng"}
+  #cart-box tr.imp-row > td:nth-child(3)::before{content:"Giá sỉ"}
+  #cart-box tr.imp-row > td:nth-child(4)::before{content:"Giá lẻ"}
+  #cart-box tr.imp-row > td:nth-child(5)::before{content:"Ngày SX"}
+  #cart-box tr.imp-row > td:nth-child(6)::before{content:"Tháng"}
+  #cart-box tr.imp-row > td:nth-child(7)::before{content:"Hạn dùng"}
+  #cart-box tr.imp-row > td:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7))::before{display:block;font-size:9px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:1px}
+  html body #page-import#page-import #cart-box .imp-ci{width:100%!important;height:34px;font-size:13px!important;padding:0 6px!important;min-width:0}
+  /* thanh dưới: chỉ còn Lưu phiếu */
+  html body #mobile-cart-bar-import button[onclick*="addToCart"]{display:none!important}
+  html body #mobile-cart-bar-import button[onclick*="saveImport"]{flex:1 1 auto;padding:12px 18px!important;font-size:14px!important;border-radius:14px!important}
+  /* màn hình chọn sản phẩm (mở khi bấm ＋ Thêm sản phẩm) */
+  html body #page-import#page-import.m-entry > h2,html body #page-import#page-import.m-entry #imp-tabs,html body #page-import#page-import.m-entry #mobile-cart-bar-import{display:none!important}
+  html body #page-import#page-import.m-entry #panel-import-form > div.flex-1 > div:has(> #imp-vendor-box),
+  html body #page-import#page-import.m-entry #panel-import-form > div.flex-1 > div.mb-3:has(#imp-type),
+  html body #page-import#page-import.m-entry #panel-import-form > div.flex-1 > #imp-date-status-box,
+  html body #page-import#page-import.m-entry #panel-import-form #cart-box{display:none!important}
+  html body #page-import#page-import.m-entry #panel-import-form > div.flex-1 > div:first-child{display:block!important}
+  html body #page-import#page-import.m-entry #m-imp-entry-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;margin-bottom:6px;padding:6px 2px;font-size:13px;font-weight:900;color:#475569}
+  #m-imp-done{background:#16a34a;color:#fff;border:0;border-bottom:3px solid #166534;border-radius:12px;padding:8px 16px;font-weight:900;font-size:13px}
+  html body #page-import#page-import.m-entry #panel-import-form #imp-grid{height:calc(100dvh - 340px)!important;min-height:200px;max-height:560px}
+}
+</style>
+<script id="m-v72-js">
+(function () {
+    'use strict';
+    var isM = function () { return window.innerWidth < 768; };
+    /* ===================== BÁN HÀNG ===================== */
+    var tbody = document.getElementById('sell-cart-body');
+    var sheet = document.querySelector('#page-sell > div.flex.flex-col > div:nth-child(2)');
+    var grid = document.getElementById('product-grid');
+    function enhanceRows() {
+        if (!tbody) return;
+        [].forEach.call(tbody.querySelectorAll('tr'), function (tr) {
+            var td2 = tr.children[1];
+            if (td2 && !td2.querySelector('.m-stp')) {
+                var inp = td2.querySelector('input[type="number"]');
+                if (inp && !/trả/i.test(inp.getAttribute('title') || '')) {
+                    var wrap = document.createElement('div'); wrap.className = 'm-stp';
+                    var mk = function (t, d) {
+                        var b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+                        b.addEventListener('click', function (e) {
+                            e.preventDefault(); e.stopPropagation();
+                            var v = parseFloat(inp.value); if (!isFinite(v)) v = 0;
+                            v = Math.max(1, Math.round((v + d) * 1000) / 1000);
+                            inp.value = v;
+                            inp.dispatchEvent(new Event('change', { bubbles: true }));
+                        });
+                        return b;
+                    };
+                    td2.insertBefore(wrap, inp);
+                    wrap.appendChild(mk('−', -1)); wrap.appendChild(inp); wrap.appendChild(mk('+', 1));
+                }
+            }
+            var note = tr.children[3] && tr.children[3].querySelector('input[type="text"]');
+            if (note && note.value && !tr.classList.contains('m-note')) tr.classList.add('m-note');
+            var nm = tr.children[0];
+            if (nm && !nm.__mNote) { nm.__mNote = true; nm.addEventListener('click', function () { tr.classList.toggle('m-note'); }); }
+        });
+    }
+    if (tbody) { new MutationObserver(function () { enhanceRows(); fit(); }).observe(tbody, { childList: true }); enhanceRows(); }
+    /* khung sản phẩm tự giãn đúng phần còn lại phía trên bảng giỏ */
+    var __mApplied = false;
+    function __desktopReset() {
+        if (!__mApplied) return;
+        __mApplied = false;
+        try {
+            if (grid) { grid.style.removeProperty('height'); grid.style.removeProperty('--m-row'); }
+            if (sheet) ['top', 'bottom', 'max-height', 'height'].forEach(function (p) { sheet.style.removeProperty(p); });
+            var cc = document.getElementById('sell-cart-container');
+            if (cc) ['max-height', 'flex', 'min-height'].forEach(function (p) { cc.style.removeProperty(p); });
+        } catch (e) { }
+    }
+    function fit() {
+        if (!isM()) { __desktopReset(); return; }
+        if (!grid || !sheet) return;
+        __mApplied = true;
+        var pg = document.getElementById('page-sell'); if (!pg || pg.classList.contains('hidden') || pg.offsetParent === null) return;
+        var sc = document.getElementById('app-scroll-container');
+        var top = grid.getBoundingClientRect().top + (sc ? sc.scrollTop : 0);
+        var avail = window.innerHeight - top - sheet.offsetHeight - 66 - 14;
+        /* v73: thẻ giữ cỡ nhỏ như cũ (64px), lưới cố định 3 cột x 4 hàng; phần còn lại nhường cho giỏ hàng */
+        var GAP = 6, PAD = 2, ROWS = 4, rowH = 64;
+        grid.style.setProperty('--m-row', rowH + 'px');
+        var gh = rowH * ROWS + GAP * (ROWS - 1) + PAD * 2;
+        grid.style.setProperty('height', gh + 'px', 'important');
+        /* bảng thông tin + giỏ hàng: dính sát ngay dưới lưới sản phẩm, kéo dài xuống sát thanh menu; giỏ hàng tự giãn */
+        var cartC = document.getElementById('sell-cart-container');
+        var gridBottom = grid.getBoundingClientRect().top + gh;
+        sheet.style.setProperty('top', Math.max(0, Math.round(gridBottom + 6)) + 'px', 'important');
+        sheet.style.setProperty('bottom', '66px', 'important');
+        sheet.style.setProperty('max-height', 'none', 'important');
+        sheet.style.setProperty('height', 'auto', 'important');
+        if (cartC) {
+            cartC.style.setProperty('max-height', 'none', 'important');
+            cartC.style.setProperty('flex', '1 1 auto', 'important');
+            cartC.style.setProperty('min-height', '60px', 'important');
+        }
+    }
+    if (window.ResizeObserver && sheet) new ResizeObserver(fit).observe(sheet);
+    window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+    (function(){ var sc = document.getElementById('app-scroll-container'); if (sc) sc.addEventListener('scroll', fit, { passive: true }); })();
+    setInterval(fit, 700);
+    /* mặc định thẻ gọn 4 cột trên điện thoại (nếu chưa từng chọn) */
+    try {
+        if (isM() && grid && localStorage.getItem('pos_grid_compact') === null) { grid.classList.add('grid-compact'); localStorage.setItem('pos_grid_compact', '1'); }
+    } catch (e) { }
+    /* dòng tóm tắt: thêm số SP + bấm vào Tiền mặt / Bán lẻ / VAT để đổi nhanh */
+    var sum = document.getElementById('m-cust-sum');
+    if (sum) {
+        var cyc = function (id) { var e = document.getElementById(id); if (!e || !e.options.length) return; e.selectedIndex = (e.selectedIndex + 1) % e.options.length; e.dispatchEvent(new Event('change', { bubbles: true })); };
+        [['.mcs-pay', 'payment-method'], ['.mcs-pt', 'global-price-type'], ['.mcs-vat', 'global-vat']].forEach(function (a) {
+            var el = sum.querySelector(a[0]); if (el) el.addEventListener('click', function (ev) { if (!isM()) return; ev.stopPropagation(); cyc(a[1]); });
+        });
+        var nEl = sum.querySelector('.mcs-n');
+        setInterval(function () {
+            try {
+                if (!isM() || !nEl) return;
+                var n = (typeof sellCart !== 'undefined' && Array.isArray(sellCart)) ? sellCart.filter(function (x) { return x && !x.isShipping; }).length : 0;
+                var t = nEl.textContent.replace(/^🧺 \d+ SP · /, '');
+                nEl.textContent = '🧺 ' + n + ' SP · ' + t;
+            } catch (e) { }
+        }, 400);
+    }
+    /* ===================== NHẬP KHO ===================== */
+    var page = document.getElementById('page-import');
+    var form = document.getElementById('panel-import-form');
+    var cartBox = document.getElementById('cart-box');
+    var inner = form && form.querySelector(':scope > div.flex-1');
+    if (page && form && cartBox && inner && !document.getElementById('m-imp-add-btn')) {
+        var head = document.createElement('div'); head.id = 'm-imp-cart-head';
+        head.innerHTML = '<span>① Sản phẩm đã thêm (<b id="m-imp-count">0</b>)</span><button type="button" class="mih-hsd">📅 HSD</button>';
+        cartBox.parentNode.insertBefore(head, cartBox);
+        head.querySelector('.mih-hsd').addEventListener('click', function () { try { window.__impToggleHsd(); } catch (e) { } });
+        var add = document.createElement('button'); add.type = 'button'; add.id = 'm-imp-add-btn'; add.textContent = '＋ THÊM SẢN PHẨM';
+        cartBox.parentNode.insertBefore(add, cartBox);
+        var eh = document.createElement('div'); eh.id = 'm-imp-entry-head';
+        eh.innerHTML = '<span>Chọn sản phẩm · bấm thẻ để thêm</span><button type="button" id="m-imp-done">✓ Xong</button>';
+        inner.insertBefore(eh, inner.firstChild);
+        var setEntry = function (on) {
+            page.classList.toggle('m-entry', !!on);
+            var sc = document.getElementById('app-scroll-container'); if (sc) sc.scrollTop = 0;
+        };
+        add.addEventListener('click', function () { setEntry(true); });
+        eh.querySelector('#m-imp-done').addEventListener('click', function () { setEntry(false); });
+        /* bấm 1 thẻ: thoát màn chọn trước để con trỏ nhảy được vào ô SL của dòng vừa thêm */
+        var pgrid = document.getElementById('imp-grid');
+        if (pgrid) pgrid.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.imp-card')) setEntry(false); }, true);
+        var saveBtn = document.querySelector('#mobile-cart-bar-import button[onclick*="saveImport"]');
+        if (saveBtn) saveBtn.textContent = 'LƯU PHIẾU';
+        setInterval(function () {
+            try {
+                if (page.classList.contains('hidden')) page.classList.remove('m-entry');
+                var n = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.length : 0;
+                var c = document.getElementById('m-imp-count'); if (c) c.textContent = n;
+                if (isM()) { var p = cartBox.querySelector('p.italic'); if (p && /bên trái/.test(p.textContent)) p.textContent = 'Chưa có sản phẩm — bấm ＋ Thêm sản phẩm bên dưới'; }
+            } catch (e) { }
+        }, 400);
+    }
+})();
+</script>
+
+<style id="m-v73-css">
+/* ===== v93: BÁN HÀNG điện thoại - lưới SP luôn 3 cột x 4 hàng; giỏ hàng: ô Giá hẹp lại còn ~1/3, ô Ghi chú từng SP luôn hiện (chỉ dưới 768px) ===== */
+@media (max-width:767.98px){
+  /* lưới sản phẩm: 3 cột, mỗi hàng cao --m-row (JS chia đúng 4 hàng), bỏ chế độ 4 cột */
+  html body #page-sell#page-sell #product-grid#product-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:var(--m-row,64px)!important;gap:6px!important;padding:2px!important;align-content:start!important}
+  html body #page-sell#page-sell #product-grid#product-grid > div{height:var(--m-row,64px)!important;min-height:0!important;padding:6px!important;border-radius:12px!important;overflow:hidden}
+  html body #page-sell#page-sell #product-grid#product-grid > div p{font-size:9px!important;line-height:1.15!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  html body #page-sell#page-sell #product-grid#product-grid > div button{display:flex!important}
+  html body #page-sell #grp-bar #grp-density{display:none!important}
+
+  /* giỏ hàng: hàng 1 = tên + nút X; hàng 2 = SL | Giá (hẹp) | Ghi chú | Thành tiền */
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr{grid-template-columns:auto minmax(0,3fr) minmax(0,4fr) minmax(max-content,2fr)!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(1){grid-column:1/4!important;grid-row:1!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(6){grid-column:4!important;grid-row:1!important;justify-self:end}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(2){grid-column:1!important;grid-row:2!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(3){grid-column:2!important;grid-row:2!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(4){display:block!important;grid-column:3!important;grid-row:2!important;min-width:0}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(5){grid-column:4!important;grid-row:2!important;text-align:right}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(3) input{padding:0 4px!important;font-size:12px!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(4) input[type="text"]{width:100%!important;min-width:0;font-size:11.5px!important;padding-left:6px!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(4) > div{min-width:0}
+  /* V74: ô SL và Thành tiền có khung giống ô Giá / Ghi chú */
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body .m-stp:not(#_a):not(#_b){border:1px solid #d1d5db!important;background:#f9fafb!important;border-radius:8px!important;height:30px;box-sizing:border-box;align-items:center}
+  html.dark body #page-sell#page-sell #sell-cart-body#sell-cart-body .m-stp:not(#_a):not(#_b){border-color:#475569!important;background:#020617!important}
+  html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(5) > div:not(#_a):not(#_b){border:1px solid #d1d5db!important;background:#f9fafb!important;border-radius:8px!important;height:30px;box-sizing:border-box;display:flex!important;align-items:center;justify-content:flex-end;padding:0 8px!important}
+  html.dark body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(5) > div:not(#_a):not(#_b){border-color:#475569!important;background:#020617!important}
+}
+</style>
+
+<style id="pc-sell-cart-v74">
+/* ===== V74: BÁN HÀNG trên máy tính - thẻ SP trong giỏ thấp còn ~1/2, khung giỏ cố định (nhiều SP thì cuộn) ===== */
+@media (min-width:768px){
+  html body #page-sell #sell-cart-body tr > td{padding-top:4px!important;padding-bottom:4px!important;padding-left:5px!important;padding-right:5px!important;vertical-align:middle}
+  html body #page-sell #sell-cart-container table thead th:nth-child(2),html body #page-sell #sell-cart-body tr > td:nth-child(2){width:110px!important;min-width:110px!important}
+  html body #page-sell #sell-cart-body tr > td:first-child > div{padding:3px 8px!important;line-height:1.2!important;font-size:12px!important;min-height:30px!important;display:flex!important;align-items:center;width:100%!important;box-sizing:border-box}
+  html body #page-sell #sell-cart-body input{padding-top:3px!important;padding-bottom:3px!important;height:30px!important;min-height:0!important}
+  html body #page-sell #sell-cart-body tr > td:nth-child(4) select{width:20px!important;height:20px!important}
+  html body #page-sell #sell-cart-body tr > td:nth-child(5) > div{padding-top:6px!important;padding-bottom:6px!important}
+  html body #page-sell #sell-cart-body tr > td:nth-child(6) button{min-height:30px!important;height:30px!important}
+  html.glass #sell-cart-container table{border-spacing:0 4px!important}
+  /* nút −/+ số lượng: nằm ngang 1 hàng thay vì xếp dọc */
+  html body #page-sell #sell-cart-body .m-stp{display:flex;align-items:center;justify-content:center;gap:1px}
+  html body #page-sell #sell-cart-body .m-stp button{display:none!important;width:24px;height:26px;padding:0;border:0;background:transparent;font-weight:900;font-size:16px;line-height:1;color:#2563eb;cursor:pointer;flex:none}
+  html body #page-sell #sell-cart-body .m-stp input{width:80px!important;flex:none;padding-left:2px!important;padding-right:2px!important}
+}
+@media (min-width:1024px){
+  /* cột phải cao cố định: các khối trên/dưới giữ nguyên, riêng khung giỏ co giãn + cuộn */
+  html body #page-sell #sell-panel-held,
+  html body #page-sell #sell-panel-customer,
+  html body #page-sell #sell-panel-pay,
+  html body #page-sell #edit-sale-banner{flex:none!important}
+  html body #page-sell #sell-cart-container{flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important}
+}
+</style>
