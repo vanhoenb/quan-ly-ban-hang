@@ -37890,12 +37890,23 @@ window.aoRender=function(){
   if(!match(g,filter))return;
   if(q&&((g.name+' '+g.phone+' '+g.address+' '+g.orders.map(function(o){return o.code+' '+(o.items||[]).map(function(x){return x.name}).join(' ')}).join(' ')).toLowerCase().indexOf(q)<0))return;
   var has=g.orders.length>0;
-  (has?hasArr:noArr).push('<div class="ao-card'+(has?' has':'')+(g.late.length?' islate':'')+'" data-gk="'+esc(gk(g))+'" onclick="aoAg('+i+')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb"><div class="ao-r1"><b>'+esc(g.name)+'</b>'+(g.open.length?'<span class="ao-pill s-shipped">'+g.open.length+' đơn</span>':'')+(g.id?'<button class="ao-qa" title="Tạo đơn" onclick="event.stopPropagation();aoNew(\''+g.id+'\')">＋</button>':'')+'</div>'+
-  '<div class="ao-sub">'+esc([g.address,g.phone].filter(Boolean).join(' · '))+'</div>'+
-  (has?'<div class="ao-mini">'+['pending','shipping','delivered'].map(function(k){var n=g.orders.filter(function(o){return o.status===k}).length;return n?'<span class="ao-pill s-'+ST[k][1]+'">'+ST[k][0]+' '+n+'</span>':''}).join('')+(g.late.length?'<span class="ao-late">• '+g.late.length+' trễ</span>':'')+'</div>'+(g.act.slice(0,2).map(function(o){return'<div class="ao-mrow"><span class="ao-sub">'+esc(o.code)+' · <b>'+money(o.total)+'</b></span>'+qb(o)+'</div>'}).join(''))+(g.act.length>2?'<div class="ao-sub">+'+(g.act.length-2)+' đơn khác cần xử lý</div>':''):'<div class="ao-sub">Chưa có đơn</div>')+'</div></div>')});
- var out=(hasArr.length?['<div class="ao-sec">📦 Có đơn <span>'+hasArr.length+'</span></div>']:[]).concat(hasArr,noArr.length?['<div class="ao-sec">🏪 Chưa có đơn <span>'+noArr.length+'</span></div>']:[],noArr);
+  (has?hasArr:noArr).push('<div class="ao-card'+(has?' has':'')+(g.late.length?' islate':'')+'" data-gk="'+esc(gk(g))+'" onclick="aoAg('+i+')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb">'+(has?cpHtml(g):'')+'<div class="ao-r1"><b>'+esc(g.name)+'</b>'+(g.open.length?'<span class="ao-pill s-shipped">'+g.open.length+' đơn</span>':'')+(g.id?'<button class="ao-qa" title="Tạo đơn" onclick="event.stopPropagation();aoNew(\''+g.id+'\')">＋</button>':'')+(g.phone?'<a class="ao-ca" title="Gọi" href="tel:'+esc(String(g.phone).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">📞</a>':'')+((g.address||g.name)?'<a class="ao-ca" title="Chỉ đường" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(g.address||g.name)+'" onclick="event.stopPropagation()">📍</a>':'')+'</div>'+
+  '<div class="ao-sub ao-addr">'+esc([g.address,g.phone].filter(Boolean).join(' · '))+'</div>'+
+  (has?'<div class="ao-mini">'+['pending','shipping','delivered'].map(function(k){var n=g.orders.filter(function(o){return o.status===k}).length;return n?'<span class="ao-pill s-'+ST[k][1]+'">'+ST[k][0]+' '+n+'</span>':''}).join('')+(g.late.length?'<span class="ao-late">• '+g.late.length+' trễ</span>':'')+'</div>'+(g.act.slice(0,2).map(function(o){return'<div class="ao-mrow"><div class="ao-mcol"><span class="ao-sub">'+esc(o.code)+' · <b>'+money(o.total)+'</b></span><div class="ao-dt"><span>📅 Đặt '+vd(o.orderDate)+'</span><span>🚚 Giao '+vd(o.expectedDate)+'</span>'+dleft(o)+'</div></div>'+qb(o)+'</div>'}).join(''))+(g.act.length>2?'<div class="ao-sub">+'+(g.act.length-2)+' đơn khác cần xử lý</div>':''):'<div class="ao-sub">Chưa có đơn</div>')+'</div></div>')});
+ var hideNo=false;$('ao-list').classList.toggle('ao-searching',!!q);
+ var out=(hasArr.length?['<div class="ao-sec">📦 Có đơn <span>'+hasArr.length+'</span></div>']:[]).concat(hasArr,(!hideNo&&noArr.length)?['<div class="ao-sec ao-sec-no">🏪 Chưa có đơn <span>'+noArr.length+'</span></div>']:[],hideNo?[]:noArr);
  $('ao-list').innerHTML=out.length?out.join(''):'<div class="ao-sub">Không có cửa hàng nào phù hợp.</div>';
 };
+var IC_TEL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',IC_MAP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z"/></svg>';
+function cpHtml(g){var os=g.act.length?g.act:g.open;if(!os.length)return'';
+ var o=os.slice().sort(function(a,b){return(a.expectedDate||'9').localeCompare(b.expectedDate||'9')})[0];
+ var t=new Date();t.setHours(0,0,0,0);var dd=o.expectedDate?Math.round((new Date(o.expectedDate+'T00:00:00')-t)/864e5):null;
+ var pill=dd==null?'':'<span class="ao-cpd '+(dd<=1?'dr':dd<=3?'da':'dg')+'">'+(dd<0?'Quá '+(-dd)+' ngày':dd===0?'Hôm nay':'Còn '+dd+' ngày')+'</span>';
+ var sum=os.reduce(function(s,x){return s+(x.total||0)},0),st=(ST[o.status]||ST.pending)[0];
+ var tel=g.phone?'<a class="ao-cpb p" title="Gọi" href="tel:'+esc(String(g.phone).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">'+IC_TEL+'</a>':'';
+ var map=(g.address||g.name)?'<a class="ao-cpb m" title="Chỉ đường" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(g.address||g.name)+'" onclick="event.stopPropagation()">'+IC_MAP+'</a>':'';
+ return'<div class="ao-cp"><div class="ao-cpm"><div class="ao-cp1"><b>'+esc(g.name)+'</b>'+pill+'</div><div class="ao-cp2">'+esc(o.code)+' · '+st+' · '+(o.items||[]).length+' dòng hàng'+(os.length>1?' · +'+(os.length-1)+' đơn':'')+'</div></div><div class="ao-cpt">'+money(sum)+'</div>'+tel+map+'</div>'}
+function dleft(o){if(!o.expectedDate)return'';var t=new Date();t.setHours(0,0,0,0);var e=new Date(o.expectedDate+'T00:00:00');var d=Math.round((e-t)/864e5);return d<0?'<b class="ao-dl l">Quá '+(-d)+' ngày</b>':d===0?'<b class="ao-dl t">Hôm nay</b>':'<b class="ao-dl">Còn '+d+' ngày</b>'}
 function qb(o,op){var n=o.status==='pending'?(op?['⚡ Giao đủ & Lưu','go']:['📋 Chi tiết đơn','view']):(o.status==='delivered'&&!o.invoiced)?['📝 Đổi date / Chốt phiếu','view']:null;
  if(!n)return o.invoiced?'<span class="ao-pill s-delivered">🧾 Đã chốt</span>':'';
  return'<button class="ao-qb q-'+n[1]+'" onclick="event.stopPropagation();'+(n[1]==='go'?'aoQuickGo(\''+o.id+'\')':'aoNext(\''+o.id+'\','+(op?1:0)+')')+'">'+n[0]+'</button>'}
@@ -37931,7 +37942,7 @@ function chartHtml(){
  '<path d="'+area+'" fill="url(#aoG)"/><path d="'+path+'" fill="none" stroke="#4ab5c4" stroke-width="3" stroke-linecap="round"/>'+
  (mx>1?'<circle cx="'+pts[pk][0]+'" cy="'+pts[pk][1]+'" r="6" class="ao-dot"/><g transform="translate('+Math.min(Math.max(pts[pk][0],34),W-34)+','+(pts[pk][1]-12)+')"><rect x="-26" y="-16" width="52" height="20" rx="8" class="ao-tip"/><text x="0" y="-2" text-anchor="middle" class="ao-tipt">'+shortM(mx)+'</text></g>':'')+lab+'</svg></div>'}
 window.aoCh=function(n){chD=n;aoRender()};
-window.aoAg=function(i){if(!gl[i])return;agKey=gk(gl[i]);agF='all';agentView()};
+window.aoAg=function(i){if(!gl[i])return;if(window.innerWidth<=768&&gl[i].act.length===1)return aoView(gl[i].act[0].id);agKey=gk(gl[i]);agF='all';agentView()};
 window.aoAgF=function(k){agF=agF===k?'all':k;agentView()};
 function agentView(){
  var g=groups().filter(function(x){return gk(x)===agKey})[0];if(!g)return aoClose();
@@ -37985,7 +37996,7 @@ window.aoPrep=function(){var by={},tot=0,n=0;
 };
 window.aoBack=function(){if(agKey)agentView();else aoClose()};
 window.aoChip=function(k){filter=filter===k&&k!=='all'?'all':k;aoRender()};
-document.addEventListener('click',function(e){document.querySelectorAll('details.ao-dd[open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open')})});
+document.addEventListener('click',function(e){document.querySelectorAll('details.ao-dd[open]').forEach(function(d){var inM=e.target.closest&&e.target.closest('.ao-ddm button');if(!d.contains(e.target)||inM||(d.classList.contains('ao-more')&&e.target===d))d.removeAttribute('open')})});
 window.aoClose=function(){dirty=false;$('ao-modal').classList.add('hidden');document.body.classList.remove('ao-docked','ao-fm');viewId=null;agKey=null;try{markAct()}catch(e){}};
 function stepHtml(m){if(window.innerWidth<1100)return'';var n=0;if(m==='agent')n=1;else if(m==='form')n=2;else if(m==='view'){var o=viewId&&get(viewId);n=o&&o.status==='delivered'?4:3}if(!n)return'';
  return'<div class="ao-steps">'+['Chọn đại lý','Tạo đơn','Giao hàng','Hoàn tất'].map(function(t,i){return'<span class="'+(i+1===n?'on':(i+1<n?'dn':''))+'">'+(i+1<n?'✓ ':(i+1)+' ')+t+'</span>'}).join('')+'</div>'}
@@ -38010,22 +38021,22 @@ function form(o){
  '<div class="ao-2"><div><div class="ao-lb">Ngày đặt</div><input id="ao-d1" type="date" class="ao-in" value="'+(o?o.orderDate:today())+'"></div><div><div class="ao-lb">Giao dự kiến</div><input id="ao-d2" type="date" class="ao-in" value="'+(o?o.expectedDate:tmr())+'"></div></div>'+
  '<div class="ao-qd"><span class="ao-sub">Giao sau:</span>'+[0,1,3,7].map(function(n){return'<button class="ao-chip" onclick="aoD2('+n+')">'+(n?'+'+n+' ngày':'Hôm nay')+'</button>'}).join('')+'</div>'+
  (o?'<select id="ao-st" class="ao-in"'+(locked?' disabled':'')+'>'+Object.keys(ST).map(function(k){return'<option value="'+k+'"'+(o.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join('')+'</select>':'')+
- '<div class="ao-lb">🛒 Sản phẩm đã chọn <span id="ao-cnt"></span></div><div id="ao-ln"></div>'+(locked?'<div class="ao-sub">🔒 Đơn đã lập phiếu bán hàng hoặc có trả/đổi: chỉ sửa được ngày và ghi chú.</div>':'<button class="ao-btn g s ao-addm" onclick="aoPk()">＋ Thêm sản phẩm</button>')+
+ '<div class="ao-lb" id="ao-lbl">🛒 Sản phẩm đã chọn <span id="ao-cnt"></span></div><div id="ao-ln"></div>'+(locked?'<div class="ao-sub">🔒 Đơn đã lập phiếu bán hàng hoặc có trả/đổi: chỉ sửa được ngày và ghi chú.</div>':'<button class="ao-btn g s ao-addm" onclick="aoPk()">＋ Thêm sản phẩm</button>')+
  '<textarea id="ao-nt" class="ao-in" rows="2" placeholder="Ghi chú">'+esc(o?o.note:'')+'</textarea>'+
- '<div class="ao-sbar"><div class="ao-r3"><span class="ao-lb">Tổng tiền</span><b class="ao-price" id="ao-tot">0 đ</b></div><div class="ao-acts"><button class="ao-btn" onclick="aoSave()">💾 Lưu đơn</button><button class="ao-btn g" onclick="aoClose()">Huỷ</button></div></div></div></div>','form');
+ '<div class="ao-sbar"><div class="ao-r3"><span class="ao-lb" id="ao-tl">Tổng tiền</span><b class="ao-price" id="ao-tot">0 đ</b></div><div class="ao-acts"><button class="ao-btn" onclick="aoSave()">💾 Lưu đơn</button><button class="ao-btn g" onclick="aoClose()">Huỷ</button></div></div></div></div>','form');
  aoAgent();aoHot();renderLines();if(!locked)aoPkList();loadAgents(function(){if(!selAgent)aoAgent()});
 }
 var skInfo=function(x){var sk=(window.currentStockMap||{})[x.name];if(sk==null)return null;var bad=Number(x.qty)>Number(sk);return{t:(bad?'⚠ ':'')+'Tồn '+sk,bad:bad}};
 var skTag=function(x,i){var r=locked?null:skInfo(x);return r?'<small class="ao-stk'+(r.bad?' bad':'')+'" id="ao-sk'+i+'">'+r.t+'</small>':''};
 function renderLines(){var h='',last=null;
  lines.forEach(function(x,i){var g=grp(x.name);if(g!==last){h+=gh(g);last=g}
-  h+='<div class="ao-ln"><span class="ao-nmw"><b class="ao-nm" title="'+esc(x.name)+'">'+esc(x.name)+'</b>'+skTag(x,i)+'</span><div class="ao-stp"><button type="button" onclick="aoQty('+i+',-1)">−</button><input class="ao-in ao-qi" type="number" min="1" step="1" inputmode="numeric" value="'+x.qty+'" oninput="aoSetQty('+i+',this.value)"><button type="button" onclick="aoQty('+i+',1)">+</button></div><input class="ao-in ao-pri" type="number" min="0" value="'+x.price+'" oninput="aoSetPr('+i+',this.value)" placeholder="Giá"><b class="ao-lsum" id="ao-ls'+i+'">'+money(lineO(x))+'</b><button class="ao-x" onclick="aoDelLn('+i+')">✕</button></div>'});
- $('ao-ln').innerHTML=h||'<div class="ao-sub">Chưa có sản phẩm. Bấm "＋ Thêm sản phẩm".</div>';if(locked)document.querySelectorAll('#ao-ln input,#ao-ln button').forEach(function(e){e.disabled=true});var cn=$('ao-cnt');if(cn)cn.textContent='('+lines.length+')';aoTot();
+  h+='<div class="ao-ln"><span class="ao-nmw"><b class="ao-nm" title="'+esc(x.name)+'">'+esc(x.name)+'</b>'+skTag(x,i)+'</span><div class="ao-stp"><button type="button" onclick="aoQty('+i+',-1)">−</button><input class="ao-in ao-qi" type="number" min="0" step="any" inputmode="decimal" value="'+x.qty+'" oninput="aoSetQty('+i+',this.value)"><button type="button" onclick="aoQty('+i+',1)">+</button></div><input class="ao-in ao-pri" type="number" min="0" value="'+x.price+'" oninput="aoSetPr('+i+',this.value)" placeholder="Giá"><b class="ao-lsum" id="ao-ls'+i+'">'+money(lineO(x))+'</b><button class="ao-x" onclick="aoDelLn('+i+')">✕</button></div>'});
+ $('ao-ln').innerHTML=h||'<div class="ao-sub">Chưa có sản phẩm. Bấm "＋ Thêm sản phẩm".</div>';if(locked)document.querySelectorAll('#ao-ln input,#ao-ln button').forEach(function(e){e.disabled=true});var cn=$('ao-cnt');if(cn)cn.textContent='('+lines.length+')';aoTot();if(!window.__qkInt&&selAgent&&$('ao-hot'))aoHot();
 }
 function ls(i){var e=$('ao-ls'+i);if(e)e.textContent=money(lineO(lines[i]));var k=$('ao-sk'+i),r=k&&skInfo(lines[i]);if(r){k.textContent=r.t;k.className='ao-stk'+(r.bad?' bad':'')}aoTot()}
-window.aoTot=function(){var e=$('ao-tot');if(e)e.textContent=money(lines.reduce(function(s,x){return s+lineO(x)},0))};
-window.aoQty=function(i,d){lines[i].qty=Math.max(1,(Number(lines[i].qty)||0)+d);renderLines()};
-window.aoSetQty=function(i,v){lines[i].qty=Number(v);ls(i)};
+window.aoTot=function(){var e=$('ao-tot');if(e)e.textContent=money(lines.reduce(function(s,x){return s+lineO(x)},0));var tl=$('ao-tl');if(tl)tl.textContent=lines.length?lines.length+' sản phẩm':'Tổng tiền'};
+window.aoQty=function(i,d){lines[i].qty=Math.max(0.1,Math.round(((Number(lines[i].qty)||0)+d)*1000)/1000);renderLines()};
+window.aoSetQty=function(i,v){lines[i].qty=Number(String(v).replace(',','.'));ls(i)};
 window.aoSetPr=function(i,v){lines[i].price=Number(v)||0;ls(i)};
 window.aoDelLn=function(i){lines.splice(i,1);renderLines()};
 window.aoPk=function(){var f=$('ao-fl');if(f)f.classList.toggle('open')};
@@ -38035,29 +38046,46 @@ window.aoPkList=function(){var qi=$('ao-pq'),pl=$('ao-pkl');if(!qi||!pl)return;v
   h+=gh(g)+a.map(function(p){var l=lines.filter(function(x){return x.name===p.name})[0];return'<div class="ao-pi'+(l?' sel':'')+'" data-n="'+esc(p.name)+'" onclick="aoAdd(this)"><span>'+(l?'✓ ':'')+esc(p.name)+'</span><span class="ao-sub">'+money(p.wholesale||p.retail||0)+(l?' · đã chọn '+l.qty+' <button class="ao-mn" onclick="event.stopPropagation();aoSub(this)">−</button>':'')+'</span></div>'}).join('')});
  pl.innerHTML=h||'<div class="ao-sub">Không có sản phẩm.</div>';pl.scrollTop=sc};
 window.aoKey=function(e){if(e.key==='Enter'){var f=document.querySelector('#ao-pkl .ao-pi');if(f)aoAdd(f)}};
-window.aoSub=function(el){var n=el.closest('.ao-pi').getAttribute('data-n'),l=lines.filter(function(x){return x.name===n})[0];if(!l)return;l.qty=(Number(l.qty)||1)-1;if(l.qty<=0)lines=lines.filter(function(x){return x!==l});renderLines();aoPkList()};
+window.aoSub=function(el){var n=el.closest('.ao-pi').getAttribute('data-n'),l=lines.filter(function(x){return x.name===n})[0];if(!l)return;l.qty=Math.round(((Number(l.qty)||1)-1)*1000)/1000;if(l.qty<=0)lines=lines.filter(function(x){return x!==l});renderLines();aoPkList()};
 function mineOf(){return selAgent&&selAgent.id?orders.filter(function(o){return o.customerId===selAgent.id&&o.status!=='cancelled'}).sort(function(a,b){return(b.orderDate||'').localeCompare(a.orderDate||'')||(b.code||'').localeCompare(a.code||'')}):[]}
-window.aoHot=function(){var h=$('ao-hot');if(!h)return;var mine=mineOf();if(!mine.length||locked){h.innerHTML='';return}
- var f={};mine.forEach(function(o){(o.items||[]).forEach(function(x){f[x.name]=(f[x.name]||0)+1})});
- var top=Object.keys(f).sort(function(a,b){return f[b]-f[a]||gi(a)-gi(b)||cmpP(a,b)}).slice(0,8);
- h.innerHTML='<div class="ao-hotbox"><div class="ao-lb">⚡ Đặt nhanh cho đại lý này</div><button class="ao-btn g s" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button><div class="ao-hotc"><span class="ao-sub">Hay đặt:</span>'+top.map(function(n){return'<button class="ao-chip" data-n="'+esc(n)+'" onclick="aoAdd(this)">＋ '+esc(n)+' <small>×'+f[n]+'</small></button>'}).join('')+'</div></div>'};
+window.aoHot=function(){var h=$('ao-hot');if(!h)return;if(locked||!selAgent){h.innerHTML='';return}
+ var mine=mineOf(),f={};mine.forEach(function(o){(o.items||[]).forEach(function(x){f[x.name]=(f[x.name]||0)+1})});
+ var rank=function(a,b){return f[b]-f[a]||gi(a)-gi(b)||cmpP(a,b)},top=Object.keys(f).sort(rank).slice(0,8);
+ var old=mine.length?'<div class="ao-hotbox"><div class="ao-lb">⚡ Đặt nhanh cho đại lý này</div><button class="ao-btn g s" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button><div class="ao-hotc"><span class="ao-sub">Hay đặt:</span>'+top.map(function(n){return'<button class="ao-chip" data-n="'+esc(n)+'" onclick="aoAdd(this)">＋ '+esc(n)+' <small>×'+f[n]+'</small></button>'}).join('')+'</div></div>':'';
+ var names=Object.keys(f).sort(rank).slice(0,12);lines.forEach(function(l){if(names.indexOf(l.name)<0)names.push(l.name)});
+ names.sort(function(a,b){return gi(a)-gi(b)||cmpP(a,b)});
+ var rows=names.map(function(n){var l=lines.filter(function(x){return x.name===n})[0],p=prods().filter(function(x){return x.name===n})[0],q=l?Number(l.qty):0,pr=l?Number(l.price):(Number(p&&(p.wholesale||p.retail))||0);
+  return'<div class="ao-qr'+(q>0?' on':'')+'" data-n="'+esc(n)+'"><div class="ao-qn"><b>'+esc(n)+'</b><span class="ao-qs">Sỉ <input class="ao-qp" type="text" inputmode="numeric" value="'+aoFmt(pr)+'" onfocus="aoPf(this)" onblur="aoPb(this)" oninput="aoQkPr(this)"></span></div><div class="ao-stp"><button type="button" onclick="aoQk(this,-1)">−</button><input class="ao-in ao-qi" type="number" min="0" step="any" inputmode="decimal" value="'+(q||'')+'" placeholder="0" oninput="aoQkSet(this)"><button type="button" onclick="aoQk(this,1)">+</button></div></div>'}).join('');
+ h.innerHTML=old+'<div class="ao-qk"><div class="ao-lb">'+esc(selAgent.name)+' hay lấy</div>'+(mine.length?'<button class="ao-btn g s ao-qlast" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button>':'')+(rows||'<div class="ao-sub">Chưa có đơn cũ. Bấm ＋ Thêm sản phẩm bên dưới.</div>')+'</div>'};
+function qkLine(n){return lines.filter(function(x){return x.name===n})[0]}
+function qkApply(r,q){var n=r.getAttribute('data-n'),l=qkLine(n),pr=Number(String(r.querySelector('.ao-qp').value).replace(/\D/g,''))||0;
+ if(q<=0){if(l)lines=lines.filter(function(x){return x!==l})}else if(l)l.qty=q;else{lines.push({name:n,qty:q,price:pr});sortLines()}
+ r.classList.toggle('on',q>0);window.__qkInt=true;renderLines();window.__qkInt=false}
+window.aoQk=function(b,d){var r=b.closest('.ao-qr'),l=qkLine(r.getAttribute('data-n')),q=Math.max(0,Math.round(((l?Number(l.qty):0)+d)*1000)/1000);r.querySelector('.ao-qi').value=q||'';qkApply(r,q)};
+window.aoQkSet=function(el){var r=el.closest('.ao-qr');qkApply(r,Number(String(el.value).replace(',','.'))||0)};
+window.aoQkPr=function(el){var r=el.closest('.ao-qr'),l=qkLine(r.getAttribute('data-n'));if(l){l.price=Number(String(el.value).replace(/\D/g,''))||0;aoTot()}};
 window.aoLast=function(){var m=mineOf()[0];if(!m)return;lines=(m.items||[]).map(function(x){return{name:x.name,qty:x.qty,price:x.price}});sortLines();renderLines();aoPkList();toast('Đã lấy đơn '+m.code+' - kiểm tra lại số lượng và giá','info')};
 window.aoAdd=function(el){var n=el.getAttribute('data-n'),p=prods().filter(function(x){return x.name===n})[0],l=lines.filter(function(x){return x.name===n})[0];
- if(l)l.qty=(Number(l.qty)||0)+1;else lines.push({name:n,qty:1,price:Number(p&&(p.wholesale||p.retail))||0});sortLines();renderLines();aoPkList()};
+ if(l)l.qty=Math.round(((Number(l.qty)||0)+1)*1000)/1000;else lines.push({name:n,qty:1,price:Number(p&&(p.wholesale||p.retail))||0});sortLines();renderLines();aoPkList()};
 window.aoD2=function(n){var d=new Date(($('ao-d1').value||today())+'T00:00:00');d.setDate(d.getDate()+n);$('ao-d2').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 window.aoDup=function(id){var o=get(id);if(!o)return;start();form(null);selAgent=agents.filter(function(c){return c.id===o.customerId})[0]||{id:o.customerId,name:o.customerName,address:o.address,phone:o.phone};lines=(o.items||[]).map(function(x){return{name:x.name,qty:x.qty,price:x.price}});sortLines();aoAgent();renderLines();toast('Đã sao chép đơn - kiểm tra lại ngày và đơn giá','info')};
 window.aoNew=function(id){start();form(null);if(id)aoPickAgent(id)};
 window.aoEdit=function(id){form(get(id))};
 function cust(){return selAgent}
 var agLine=function(c){return esc([c.address,c.phone].filter(Boolean).join(' · '))};
-window.aoAgent=function(){var h=$('ao-ag');if(!h)return;
+window.aoAgent=function(){var h=$('ao-ag');if(!h)return;var fr=document.querySelector('.ao-fright');if(fr)fr.classList.toggle('ao-noag',!selAgent);
  if(selAgent){h.innerHTML='<div class="ao-ag on">'+STORE+'<div class="ao-cb"><b>'+esc(selAgent.name)+'</b><div class="ao-sub">'+agLine(selAgent)+'</div></div>'+(locked?'':'<button class="ao-btn g s" onclick="aoPickAgent(null)">Đổi</button>')+'</div>';return}
  h.innerHTML='<input id="ao-aq" class="ao-in" placeholder="🔍 Tìm đại lý theo tên / SĐT / địa chỉ..." oninput="aoAgentList()"><div class="ao-aglist" id="ao-agl"></div>';aoAgentList();
 };
 window.aoAgentList=function(){var l=$('ao-agl');if(!l)return;
  var q=($('ao-aq').value||'').toLowerCase().trim(),src=agents.length?agents:(window.allCustomersData||[]);
  var r=src.filter(function(c){return!q||((c.name||'')+' '+(c.phone||'')+' '+(c.address||'')).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return(a.name||'').localeCompare(b.name||'','vi')});
- l.innerHTML=r.length?r.map(function(c){return'<div class="ao-ag" onclick="aoPickAgent(\''+c.id+'\')">'+STORE+'<div class="ao-cb"><b>'+esc(c.name)+'</b><div class="ao-sub">'+agLine(c)+'</div></div></div>'}).join(''):'<div class="ao-sub">Không tìm thấy đại lý nào trong danh sách khách hàng.</div>';
+ if(!r.length){l.innerHTML='<div class="ao-sub">Không tìm thấy đại lý nào trong danh sách khách hàng.</div>';return}
+ var row=function(c,sub){return'<div class="ao-ag" onclick="aoPickAgent(\''+c.id+'\')">'+STORE+'<div class="ao-cb"><b>'+esc(c.name)+'</b><div class="ao-sub">'+sub+'</div></div></div>'},h='';
+ if(!q){var last={};orders.forEach(function(o){var k=o.customerId;if(k&&(o.orderDate||'')>(last[k]||''))last[k]=o.orderDate||''});
+  var rec=r.filter(function(c){return last[c.id]}).sort(function(a,b){return last[b.id].localeCompare(last[a.id])}).slice(0,5);
+  if(rec.length)h='<div class="ao-sub" style="font-weight:800;margin:4px 0">Hay đặt gần đây</div>'+rec.map(function(c){return row(c,'Đơn gần nhất '+vd(last[c.id]))}).join('')+'<div class="ao-sub" style="font-weight:800;margin:8px 0 4px">Tất cả đại lý ('+r.length+')</div>'}
+ l.innerHTML=h+r.map(function(c){return row(c,agLine(c))}).join('');
 };
 window.aoPickAgent=function(id){selAgent=id?(agents.concat(window.allCustomersData||[]).filter(function(c){return c.id===id})[0]||null):null;aoAgent()};
 window.aoSave=function(force){
@@ -38071,7 +38099,7 @@ window.aoSave=function(force){
   if(!x.name)return bad('Dòng '+(i+1)+': chưa chọn sản phẩm.');
   if(seen[x.name])return bad('Sản phẩm "'+x.name+'" bị trùng, hãy gộp thành 1 dòng.');seen[x.name]=1;
   if(!isFinite(x.price)||x.price<0)return bad('Dòng '+(i+1)+': đơn giá không hợp lệ.');
-  if(!(x.qty>0)||x.qty%1)return bad('Dòng '+(i+1)+': số lượng phải là số nguyên > 0.');
+  if(!(x.qty>0))return bad('Dòng '+(i+1)+': số lượng phải lớn hơn 0 (nhập số lẻ như 0.5 được).');
   if(editing&&x.qty<retQty(editing,x.name))return bad('"'+x.name+'" đã trả '+retQty(editing,x.name)+', số lượng đặt không được nhỏ hơn.');}
  if(editing)for(var j=0;j<(editing.returns||[]).length;j++){var rn=editing.returns[j].item;if(!seen[rn])return bad('"'+rn+'" đã có phiếu trả hàng, không thể xoá khỏi đơn.')}
  if(force!==true&&(!editing||((editing.status==='pending'||editing.status==='shipping')&&!editing.invoiced))){
@@ -38093,31 +38121,55 @@ function sumHtml(o){var T=total(drv),R=rvAll(o,drv),S=swAll(o,drv),ord=drv.reduc
  return'<div class="ao-sm"><div><small>Tổng giao thực tế</small><b id="ao-gt">'+money(T)+'</b></div>'+(ord>T?'<div class="ao-late"><small>Thiếu so với đặt</small><b>− '+money(ord-T)+'</b></div>':'')+(R?'<div class="ao-late"><small>Hoàn trả</small><b>− '+money(R)+'</b></div>':'')+(S?'<div class="ao-sw2"><small>Hàng đổi date (không tính tiền)</small><b>− '+money(S)+'</b></div>':'')+'<div class="ao-fin"><small>Thực thu</small><b>'+money(T-R-S)+'</b></div></div>'}
 function rowCls(x){var c=[],xs=xsOf(x);if(qEff(x)<x.qty)c.push('ao-r-short');if(xs.some(function(e){return RET(e.c)}))c.push('ao-r-ret');else if(xs.length)c.push('ao-r-sw');return c.join(' ')}
 var XL={ok:'🔄 còn hạn',expired:'🔄 hết hạn',ret_ok:'↩ nhập kho',ret_bad:'↩ hỏng'};
+var XC={ok:'Đổi date · nhập kho',expired:'Đổi date · hỏng',ret_ok:'Trả hàng · nhập kho',ret_bad:'Trả hàng · hỏng'},XL={ok:'Đổi date - nhập lại kho',expired:'Đổi date - hỏng, không nhập kho',ret_ok:'Trả hàng - nhập lại kho',ret_bad:'Trả hàng - hỏng, không nhập kho'},AOED={},AOOP={};
+function xOpen(i,inv,xs){var v=AOOP[viewId+'_'+i];return v!=null?v:(inv||xs.some(function(e){return Number(e.q)>0||e.c||e.n}))}
+function aoAuto(e){var auto=!e.n||Object.keys(XL).some(function(z){return XL[z]===e.n});if(auto)e.n=XL[e.c]||''}
+function xlHtml(i,xs,d,eX){
+ var dis=eX?'':' disabled',ed=AOED[viewId+'_'+i];if(ed==null)ed=-1;
+ return'<div class="ao-xl2">'+(eX?'<div class="ao-xq3"><button type="button" class="b1" onclick="aoQuick('+i+',\'ok\')">⇄ Đổi date</button><button type="button" class="b2" onclick="aoQuick('+i+',\'ret_ok\')">↩ Trả hàng</button><button type="button" class="b3" onclick="aoQuick('+i+',\'zero\')">⊘ Giao 0</button></div>':'')+xs.map(function(e,k){
+  if(Number(e.q)>0&&e.c&&k!==ed)return'<span class="ao-xc" data-c="'+e.c+'"'+(eX?' onclick="aoXedit('+i+','+k+')"':'')+'>'+(XC[e.c]||'Đổi date')+' ×'+Number(e.q)+(e.n&&e.n!==XL[e.c]?' <small>'+esc(e.n)+'</small>':'')+(eX?'<b class="ao-xcx" onclick="event.stopPropagation();aoXdel('+i+','+k+')">✕</b>':'')+'</span>';
+  return'<div class="ao-xr2"><input class="ao-tq ao-xq" type="number" step="any" inputmode="decimal" min="0" max="'+d+'" placeholder="SL" value="'+(e.q===''?'':e.q)+'" oninput="aoTx('+i+','+k+',\'q\',this)"'+dis+'><div class="ao-xnw"><input class="ao-xn" data-k="'+k+'" type="text" placeholder="Ghi chú..." value="'+esc(e.n||'')+'" oninput="aoTx('+i+','+k+',\'n\',this)"'+dis+'>'+'<select class="ao-xs" data-k="'+k+'" data-c="'+(e.c||'')+'" onchange="aoTx('+i+','+k+',\'c\',this)"'+dis+'>'+opt('','➖ Bình thường',e.c||'')+opt('ok','🔄 Đổi date - nhập lại kho',e.c)+opt('expired','⛔ Đổi date - hỏng, không nhập kho',e.c)+opt('ret_ok','↩️ Trả hàng - nhập lại kho',e.c)+opt('ret_bad','↩️ Trả hàng - hỏng, không nhập kho',e.c)+'</select></div>'+(eX&&(xs.length>1||Number(e.q)>0||e.c||e.n)?'<button class="ao-x" title="Xoá dòng này" onclick="aoXdel('+i+','+k+')">✕</button>':'')+'</div>'}).join('')+(eX?'<button type="button" class="ao-chip ao-xadd" title="Thêm dòng đổi date / trả hàng" onclick="aoXadd('+i+')">＋</button>':'')+'</div>'}
 function tbRow(o,x,i,inv,stp){
  var p=prods().filter(function(n){return n.name===x.name})[0]||{},d=qEff(x),pt=x.pt||'wholesale',
   eD=!inv&&(stp==='pending'||stp==='shipping'||stp==='delivered'),eX=eD,eP=!inv&&stp!=='cancelled';
  var rr=(o.returns||[]).filter(function(r){return r.item===x.name});
  var dis=function(e){return e?'':' disabled'};
  var xs=x.xs&&x.xs.length?x.xs:[{q:'',c:''}];
- var xq=inv?'<b class="ao-ret">'+(rr.reduce(function(s,r){return s+r.qty},0)||'')+'</b>':'<div class="ao-xl">'+xs.map(function(e,k){return'<input class="ao-tq" type="number" min="0" max="'+d+'" value="'+(e.q===''?'':e.q)+'" oninput="aoTx('+i+','+k+',\'q\',this)"'+dis(eX)+'>'}).join('')+'</div>';
+ var xq=inv?'<b class="ao-ret">'+(rr.reduce(function(s,r){return s+r.qty},0)||'')+'</b>':'<div class="ao-xl">'+xs.map(function(e,k){return'<input class="ao-tq" type="number" step="any" inputmode="decimal" min="0" max="'+d+'" value="'+(e.q===''?'':e.q)+'" oninput="aoTx('+i+','+k+',\'q\',this)"'+dis(eX)+'>'}).join('')+'</div>';
  var xn=inv?'<span class="ao-sub">'+rr.map(function(r){return(XL[r.cond]||(r.kind==='swap'?'🔄':'↩'))+' ×'+r.qty}).join(' · ')+'</span>':'<div class="ao-xl">'+xs.map(function(e,k){return'<div class="ao-xr"><select class="ao-xs" onchange="aoTx('+i+','+k+',\'c\',this)"'+dis(eX)+'>'+opt('','—',e.c||'')+opt('ok','🔄 Đổi date: còn hạn',e.c)+opt('expired','🔄 Đổi date: hết hạn',e.c)+opt('ret_ok','↩ Hoàn trả: nhập kho',e.c)+opt('ret_bad','↩ Hoàn trả: hỏng',e.c)+'</select>'+(xs.length>1&&eX?'<button class="ao-x" title="Xoá dòng này" onclick="aoXdel('+i+','+k+')">✕</button>':'')+(k===0&&eX?'<button class="ao-chip ao-xadd" title="Tách dòng (còn hạn / hết hạn...)" onclick="aoXadd('+i+')">＋</button>':'')+'</div>'}).join('')+'</div>';
- var xm=inv?((rr.reduce(function(s,r){return s+r.qty},0)?'<b class="ao-ret">'+rr.reduce(function(s,r){return s+r.qty},0)+'</b> ':'')+xn):'<div class="ao-xl2">'+xs.map(function(e,k){return'<div class="ao-xr2"><input class="ao-tq ao-xq" type="number" min="0" max="'+d+'" placeholder="SL" value="'+(e.q===''?'':e.q)+'" oninput="aoTx('+i+','+k+',\'q\',this)"'+dis(eX)+'><div class="ao-xnw"><input class="ao-xn" type="text" placeholder="Ghi chú..." value="'+esc(e.n||'')+'" oninput="aoTx('+i+','+k+',\'n\',this)"'+dis(eX)+'>'+'<select class="ao-xs" data-c="'+(e.c||'')+'" onchange="aoTx('+i+','+k+',\'c\',this)"'+dis(eX)+'>'+opt('','➖ Bình thường',e.c||'')+opt('ok','🔄 Đổi date - nhập lại kho',e.c)+opt('expired','⛔ Đổi date - hỏng, không nhập kho',e.c)+opt('ret_ok','↩️ Trả hàng - nhập lại kho',e.c)+opt('ret_bad','↩️ Trả hàng - hỏng, không nhập kho',e.c)+'</select></div>'+(xs.length>1&&eX?'<button class="ao-x" title="Xoá dòng này" onclick="aoXdel('+i+','+k+')">✕</button>':'')+(k===0&&eX?'<button class="ao-chip ao-xadd" title="Tách thêm dòng (còn hạn / hết hạn...)" onclick="aoXadd('+i+')">＋</button>':'')+'</div>'}).join('')+'</div>';
- return'<tr class="'+rowCls(x)+((inv||xs.some(function(e){return Number(e.q)>0||e.c||e.n}))?' ao-open':'')+'"><td class="ao-nm2"><span class="ao-nmt">'+esc(x.name)+'</span><small class="ao-mi">('+esc(x.unit||p.unit||'Cái')+')</small>'+(inv?'':'<button type="button" class="ao-xt" onclick="this.closest(\'tr\').classList.toggle(\'ao-open\')">⇄ Đổi/trả</button>')+'</td><td data-l="ĐVT">'+esc(x.unit||p.unit||'Cái')+'</td><td data-l="SL đặt" class="c">'+x.qty+'</td>'+
- '<td data-l="SL giao thực tế"><input class="ao-tq" type="number" min="0" max="'+x.qty+'" value="'+d+'" oninput="aoTb('+i+',\'dq\',this)"'+dis(eD)+'>'+(function(){var sk=(window.currentStockMap||{})[x.name],bad=!inv&&sk!=null&&d>Number(sk);return'<span class="ao-warn" id="ao-sw'+i+'" title="Tồn kho hiện tại: '+(sk==null?'':sk)+'"'+(bad?'':' style="display:none"')+'>⚠ Tồn '+(sk==null?'':sk)+'</span>'})()+'</td>'+
- '<td data-l="Đơn giá" class="wide2"><div class="ao-pr"><select class="ao-ps" onchange="aoTb('+i+',\'pt\',this)"'+dis(eP)+'>'+opt('wholesale','Sỉ',pt)+opt('retail','Lẻ',pt)+'</select><input class="ao-tp" type="number" min="0" value="'+x.price+'" oninput="aoTb('+i+',\'price\',this)"'+dis(eP)+'></div></td>'+
- '<td data-l="Thành tiền" class="r wide2"><b id="ao-tt'+i+'">'+money(lineSum(x))+'</b></td>'+
+ var xm=inv?((rr.reduce(function(s,r){return s+r.qty},0)?'<b class="ao-ret">'+rr.reduce(function(s,r){return s+r.qty},0)+'</b> ':'')+xn):xlHtml(i,xs,d,eX);
+ var cnt=xs.filter(function(e){return Number(e.q)>0}).length,xb=(inv||!eX)?'':'<button type="button" class="ao-xb'+(cnt>0?' on':'')+'" title="Đổi date / Trả hàng" onclick="aoXtog('+i+',this)"><i>⇄</i>'+(cnt>0?'<em>'+cnt+'</em>':'')+'</button>';
+ return'<tr class="'+rowCls(x)+(xOpen(i,inv,xs)?' ao-open':'')+'"><td class="ao-nm2" onclick="aoXtog('+i+',this)"><span class="ao-nmt">'+esc(x.name)+(function(){var sk=(window.currentStockMap||{})[x.name],bad=!inv&&sk!=null&&d>Number(sk);return'<span class="ao-warn" id="ao-sw'+i+'" title="Tồn kho hiện tại: '+(sk==null?'':sk)+'"'+(bad?'':' style="display:none"')+'>(Tồn '+(sk==null?'':sk)+')</span>'})()+'</span><small class="ao-mi">('+esc(x.unit||p.unit||'Cái')+')</small><span class="ao-sb">Đặt <b>'+x.qty+'</b> '+esc(x.unit||p.unit||'Cái')+' · <span id="ao-pp'+i+'">'+(pt==='retail'?'Lẻ':'Sỉ')+' '+Number(x.price).toLocaleString('vi-VN')+'</span></span></td><td data-l="ĐVT">'+esc(x.unit||p.unit||'Cái')+'</td><td data-l="SL đặt" class="c">'+x.qty+'</td>'+
+ '<td data-l="SL giao thực tế"><div class="ao-stp2"><button type="button" class="ao-sbtn" onclick="aoStep('+i+',-1)"'+dis(eD)+'>−</button><input class="ao-tq" type="number" step="any" inputmode="decimal" min="0" max="'+x.qty+'" value="'+d+'" oninput="aoTb('+i+',\'dq\',this)"'+dis(eD)+'><button type="button" class="ao-sbtn" onclick="aoStep('+i+',1)"'+dis(eD)+'>+</button></div></td>'+
+ '<td data-l="Đơn giá" class="wide2"><div class="ao-pr" data-dat="Đặt '+x.qty+' '+esc(x.unit||p.unit||'Cái')+'"><button type="button" class="ao-ptb'+(pt==='retail'?' le':'')+'" onclick="aoPt('+i+',this)"'+dis(eP)+'>'+(pt==='retail'?'Lẻ':'Sỉ')+' ⇅</button><select class="ao-ps" onchange="aoTb('+i+',\'pt\',this)"'+dis(eP)+'>'+opt('wholesale','Sỉ',pt)+opt('retail','Lẻ',pt)+'</select><input class="ao-tp" type="text" inputmode="numeric" value="'+aoFmt(x.price)+'" oninput="aoTb('+i+',\'price\',this)" onfocus="aoPf(this)" onblur="aoPb(this)"'+dis(eP)+'></div>'+xb+'</td>'+
+ '<td data-l="Thành tiền" class="r wide2"><b id="ao-tt'+i+'">'+money(lineSum(x))+'</b>'+(inv?'':'<button type="button" class="ao-xt" title="Đổi date / Trả hàng" onclick="aoXtog('+i+',this)">⇄</button>')+'</td>'+
  '<td data-l="Đổi date / Đổi trả" class="wide2">'+xm+'</td></tr>';
 }
-function tbRef(i){var x=drv[i],tr=document.querySelectorAll('.ao-gt tr')[i+1];if(tr){var _o=tr.classList.contains('ao-open');tr.className=rowCls(x)+(_o?' ao-open':'')}dirty=true;var w=$('ao-sw'+i);if(w){var sk=(window.currentStockMap||{})[x.name];w.style.display=(sk!=null&&qEff(x)>Number(sk))?'':'none'}var e=$('ao-tt'+i);if(e)e.textContent=money(lineSum(x));var s=$('ao-sm');if(s)s.innerHTML=sumHtml(get(viewId))}
+function tbRef(i){var x=drv[i],tr=document.querySelectorAll('.ao-gt tr')[i+1];if(tr){var _o=tr.classList.contains('ao-open');tr.className=rowCls(x)+(_o?' ao-open':'')}dirty=true;var w=$('ao-sw'+i);if(w){var sk=(window.currentStockMap||{})[x.name];w.style.display=(sk!=null&&qEff(x)>Number(sk))?'':'none'}var e=$('ao-tt'+i);if(e)e.textContent=money(lineSum(x));var pp=$('ao-pp'+i);if(pp){var pre=x.pt?(x.pt==='retail'?'Lẻ':'Sỉ'):pp.textContent.split(' ')[0];pp.textContent=pre+' '+Number(x.price).toLocaleString('vi-VN')}var s=$('ao-sm');if(s)s.innerHTML=sumHtml(get(viewId))}
 function tbRe(i){var o=get(viewId),tr=document.querySelectorAll('.ao-gt tr')[i+1];if(tr)tr.outerHTML=tbRow(o,drv[i],i,false,o.status);tbRef(i)}
 window.aoTx=function(i,k,f,el){var x=drv[i];x.xs=x.xs||[];if(!x.xs[k])x.xs[k]={q:'',c:''};var e=x.xs[k];
- if(f==='q'){e.q=el.value===''?'':Number(el.value);if(e.q>0&&!e.c){e.c='ok';var sl=el.closest('tr').querySelectorAll('.ao-xs')[k];if(sl){sl.value='ok';sl.setAttribute('data-c','ok')}}}else if(f==='n'){e.n=el.value}else{e.c=el.value;el.setAttribute('data-c',e.c||'')}
+ if(f==='q'){e.q=el.value===''?'':Number(el.value);if(e.q>0&&!e.c){e.c='ok';var sl=el.closest('tr').querySelector('.ao-xs[data-k="'+k+'"]');if(sl){sl.value='ok';sl.setAttribute('data-c','ok')}aoAuto(e);var ni=el.closest('tr').querySelector('.ao-xn[data-k="'+k+'"]');if(ni)ni.value=e.n||''}}else if(f==='n'){e.n=el.value}else{e.c=el.value;el.setAttribute('data-c',e.c||'');aoAuto(e);var ni2=el.closest('tr').querySelector('.ao-xn[data-k="'+k+'"]');if(ni2)ni2.value=e.n||''}
  tbRef(i)};
-window.aoXadd=function(i){var x=drv[i];x.xs=(x.xs&&x.xs.length?x.xs:[{q:'',c:'ok'}]).slice();var used=x.xs.map(function(e){return e.c});x.xs.push({q:'',c:used.indexOf('ok')<0?'ok':(used.indexOf('expired')<0?'expired':'')});tbRe(i)};
-window.aoXdel=function(i,k){drv[i].xs.splice(k,1);tbRe(i)};
+var aoFocusX=function(i){setTimeout(function(){var tr=document.querySelectorAll('.ao-gt tr')[i+1],q=tr&&tr.querySelector('.ao-xq');if(q)q.focus()},40)};
+window.aoXadd=function(i){AOOP[viewId+'_'+i]=true;var x=drv[i];x.xs=(x.xs&&x.xs.length?x.xs:[{q:'',c:'ok'}]).slice();var emp=-1;x.xs.forEach(function(e,k){if(!(Number(e.q)>0))emp=k});
+ if(emp<0){var used=x.xs.map(function(e){return e.c});var nc={q:'',c:used.indexOf('ok')<0?'ok':(used.indexOf('expired')<0?'expired':'')};aoAuto(nc);x.xs.push(nc);emp=x.xs.length-1}
+ AOED[viewId+'_'+i]=emp;tbRe(i);aoFocusX(i)};
+window.aoXdel=function(i,k){drv[i].xs.splice(k,1);AOED[viewId+'_'+i]=null;tbRe(i)};
+window.aoXtog=function(i,el){var tr=el.closest('tr');if(!tr)return;var o=!tr.classList.contains('ao-open');AOOP[viewId+'_'+i]=o;tr.classList.toggle('ao-open',o)};
+window.aoXedit=function(i,k){AOOP[viewId+'_'+i]=true;AOED[viewId+'_'+i]=k;tbRe(i);aoFocusX(i)};
+window.aoQuick=function(i,kind){var x=drv[i];if(!x)return;AOOP[viewId+'_'+i]=true;
+ if(kind==='zero'){x.dq=0;tbRe(i);return}
+ x.xs=(x.xs&&x.xs.length?x.xs:[]).slice();var emp=-1;x.xs.forEach(function(e,k){if(!(Number(e.q)>0))emp=k});
+ if(emp>=0){x.xs[emp]=Object.assign({},x.xs[emp],{c:kind});aoAuto(x.xs[emp])}else{var ne={q:'',c:kind};aoAuto(ne);x.xs.push(ne);emp=x.xs.length-1}
+ AOED[viewId+'_'+i]=emp;tbRe(i);aoFocusX(i)};
+window.aoPt=function(i,b){var sel=b.parentNode.querySelector('.ao-ps');if(!sel||sel.disabled)return;sel.value=sel.value==='retail'?'wholesale':'retail';aoTb(i,'pt',sel);b.textContent=(sel.value==='retail'?'Lẻ':'Sỉ')+' ⇅';b.classList.toggle('le',sel.value==='retail')};
+window.aoStep=function(i,d){var x=drv[i],tr=document.querySelectorAll('.ao-gt tr')[i+1],inp=tr&&tr.querySelector('td:nth-child(4) .ao-tq');if(!x||!inp||inp.disabled)return;var cur=Number(inp.value);if(!isFinite(cur))cur=qEff(x);var nv=Math.round((cur+d)*1000)/1000;nv=Math.max(0,Math.min(Number(x.qty),nv));inp.value=nv;aoTb(i,'dq',inp)};
+window.aoFmt=function(n){return Number(n||0).toLocaleString('vi-VN')};
+window.aoPf=function(el){el.value=String(el.value).replace(/\D/g,'');if(el.select)el.select()};
+window.aoPb=function(el){el.value=aoFmt(String(el.value).replace(/\D/g,''))};
 window.aoTb=function(i,f,el){var x=drv[i],v=el.value;
- if(f==='pt'){x.pt=v;var p=prods().filter(function(n){return n.name===x.name})[0],np=p?Number(v==='retail'?p.retail:p.wholesale):0;if(np>0)x.price=np;el.parentNode.querySelector('.ao-tp').value=x.price}
- else if(f==='price')x.price=Number(v)||0;
+ if(f==='pt'){x.pt=v;var p=prods().filter(function(n){return n.name===x.name})[0],np=p?Number(v==='retail'?p.retail:p.wholesale):0;if(np>0)x.price=np;el.parentNode.querySelector('.ao-tp').value=aoFmt(x.price)}
+ else if(f==='price')x.price=Number(String(v).replace(/\D/g,''))||0;
  else if(f==='dq')x.dq=v===''?0:Number(v);
  tbRef(i)};
 window.aoSaveGo=function(id,q){
@@ -38143,9 +38195,9 @@ window.aoFullSave=function(id){drv.forEach(function(x){x.dq=Number(x.qty)});dirt
 window.aoFull=function(){drv.forEach(function(x){x.dq=Number(x.qty)});dirty=true;aoView(viewId)};
 window.aoSaveTb=function(id,cb,st,rs){var o=get(id),bad=null;
  drv.forEach(function(x){var d=qEff(x),q=0;
-  if(!(d>=0)||d%1||d>x.qty)bad=bad||'"'+x.name+'": SL giao thực tế phải là số nguyên từ 0 đến '+x.qty+'.';
+  if(!(d>=0)||d>x.qty)bad=bad||'"'+x.name+'": SL giao thực tế phải từ 0 đến '+x.qty+'.';
   x.xs=(x.xs||[]).filter(function(e){return e&&(Number(e.q)>0||e.c)});
-  x.xs.forEach(function(e){if(!(Number(e.q)>0)||Number(e.q)%1)bad=bad||'"'+x.name+'": SL đổi/trả phải là số nguyên lớn hơn 0.';else if(!e.c)bad=bad||'"'+x.name+'": chọn Đổi date hoặc Hoàn trả ở cột Ghi chú.';q+=Number(e.q)||0});
+  x.xs.forEach(function(e){if(!(Number(e.q)>0))bad=bad||'"'+x.name+'": SL đổi/trả phải lớn hơn 0.';else if(!e.c)bad=bad||'"'+x.name+'": chọn Đổi date hoặc Hoàn trả ở cột Ghi chú.';q+=Number(e.q)||0});
   if(q+retQty(o,x.name)>d)bad=bad||'"'+x.name+'": tổng SL đổi/trả ('+q+') vượt SL đã giao ('+d+').'});
  if(bad)return Swal.fire({icon:'warning',title:bad});
  var items=drv.map(function(x){var y={name:x.name,qty:x.qty,price:Number(x.price)||0};['unit','pt'].forEach(function(k){if(x[k])y[k]=x[k]});if(x.dq!=null)y.dq=Number(x.dq);if(x.xs.length)y.xs=x.xs.map(function(e){return{q:Number(e.q),c:e.c,n:e.n||''}});return y});
@@ -38172,7 +38224,7 @@ window.aoView=function(id){
  (rt.length?'<div class="ao-sub"><b>Đã trả/đổi:</b> '+rt.map(function(r){return(r.kind==='swap'?'🔄 ':'↩ ')+esc(r.item)+' ×'+r.qty+' ('+vd(r.date)+') <a href="#" onclick="aoDelRet(\''+id+'\',\''+r.id+'\');return false" style="color:#dc2626">xoá</a>'}).join(' · ')+'</div>':'')+
  (stp==='delivered'&&!inv?'<div class="ao-hint">Chốt đơn xong mới trừ kho và ghi công nợ (một phiếu gồm hàng giao + hoàn trả + đổi date). Hàng đổi date / hoàn trả nằm trong SL giao thực tế, không xuất thêm.</div>':'')+
  (hv.length&&(stp==='delivered'||inv)?'<details class="ao-hist"><summary>🕘 Lịch sử hoàn thành ('+hv.length+')</summary>'+hv.slice().reverse().slice(0,15).map(function(h){return'<div class="ao-sub">'+new Date(h.t).toLocaleString('vi-VN')+(h.by?' · '+esc(h.by):'')+' · '+esc(h.act)+'</div>'}).join('')+'</details>':'')+
- '<div class="ao-foot"><div class="ao-foot-l"><button class="ao-dk k-back" onclick="aoBack()"><i>←</i>Quay lại</button><button class="ao-dk k-zalo" onclick="aoCopy(\''+id+'\')"><i>💬</i>Zalo</button><details class="ao-dd"><summary class="ao-dk k-print"><i>🖨</i>In ▾</summary><div class="ao-ddm up"><button onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button></div></details><button class="ao-dk k-edit" onclick="aoEdit(\''+id+'\')"><i>✏️</i>Sửa</button><button class="ao-dk k-dup" onclick="aoDup(\''+id+'\')"><i>📋</i>Đặt lại</button>'+(stp!=='cancelled'?'<button class="ao-dk k-cancel" onclick="aoSt(\''+id+'\',\'cancelled\')"><i>⛔</i>Huỷ đơn</button>':'')+'<button class="ao-dk k-del" onclick="aoDel(\''+id+'\')"><i>🗑</i>Xoá</button></div><div class="ao-foot-r"><div id="ao-sm">'+sumHtml(o)+'</div>'+'<div class="ao-acts ao-main">'+(!inv&&(stp==='pending'||stp==='shipping')?'<button class="ao-btn s" onclick="aoSaveGo(\''+id+'\')">💾 Lưu (chuyển sang Đã giao)</button>':'')+(!inv&&stp==='delivered'?'<button class="ao-btn s" onclick="aoSaveTb(\''+id+'\')">💾 Lưu bảng giao</button>':'')+(stp==='delivered'&&!inv?'<button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button>':'')+(inv&&opts?'<button class="ao-btn s ao-sw" onclick="aoFlow(\''+id+'\')">↩ Trả / 🔄 Đổi thêm</button>':'')+'</div></div></div>';
+ '<div class="ao-foot"><div class="ao-foot-l"><button class="ao-dk k-back" onclick="aoBack()"><i>←</i><span>Quay lại</span></button><button class="ao-dk k-zalo" onclick="aoCopy(\''+id+'\')"><i>💬</i><span>Zalo</span></button><details class="ao-dd"><summary class="ao-dk k-print"><i>🖨</i><span>In ▾</span></summary><div class="ao-ddm up"><button onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button></div></details><button class="ao-dk k-edit" onclick="aoEdit(\''+id+'\')"><i>✏️</i><span>Sửa</span></button><button class="ao-dk k-dup" onclick="aoDup(\''+id+'\')"><i>📋</i><span>Đặt lại</span></button>'+(stp!=='cancelled'?'<button class="ao-dk k-cancel" onclick="aoSt(\''+id+'\',\'cancelled\')"><i>⛔</i><span>Huỷ đơn</span></button>':'')+'<button class="ao-dk k-del" onclick="aoDel(\''+id+'\')"><i>🗑</i><span>Xoá</span></button><details class="ao-dd ao-more"><summary class="ao-dk k-more"><i>⋯</i></summary><div class="ao-ddm up ao-sheet"><button class="s-zalo" onclick="aoCopy(\''+id+'\')">💬 Gửi Zalo</button><button class="s-in" onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button class="s-in" onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button onclick="aoEdit(\''+id+'\')">✏️ Sửa đơn</button><button onclick="aoDup(\''+id+'\')">📋 Đặt lại đơn này</button>'+(stp!=='cancelled'?'<button class="dng" onclick="aoSt(\''+id+'\',\'cancelled\')">⛔ Huỷ đơn</button>':'')+'<button class="dng" onclick="aoDel(\''+id+'\')">🗑 Xoá đơn</button></div></details></div><div class="ao-foot-r"><div id="ao-sm">'+sumHtml(o)+'</div>'+'<div class="ao-acts ao-main">'+(!inv&&(stp==='pending'||stp==='shipping')?'<button class="ao-btn s" onclick="aoSaveGo(\''+id+'\')">💾 Lưu<span class="ao-lt"> (chuyển sang Đã giao)</span></button>':'')+(!inv&&stp==='delivered'?'<button class="ao-btn s" onclick="aoSaveTb(\''+id+'\')">💾 Lưu bảng giao</button>':'')+(stp==='delivered'&&!inv?'<button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button>':'')+(inv&&opts?'<button class="ao-btn s ao-sw" onclick="aoFlow(\''+id+'\')">↩ Trả / 🔄 Đổi thêm</button>':'')+'</div></div></div>';
  show(h,'view');
 };
 window.aoSt=function(id,k){var o=get(id);if(!o||o.status===k)return;
@@ -38214,7 +38266,7 @@ window.aoFlow=function(id){
   var rows=[],err='';
   document.querySelectorAll('.ao-fq').forEach(function(e){var c=e.parentNode.querySelector('.ao-fm').value,q=Number(e.value),x=o.items[e.dataset.i];if(!c)return;
    var rem=cap(x)-retQty(o,x.name);
-   if(!(q>0)||q%1)err=err||'"'+x.name+'": số lượng phải là số nguyên > 0.';
+   if(!(q>0))err=err||'"'+x.name+'": số lượng phải lớn hơn 0.';
    else if(q>rem)err=err||'"'+x.name+'": đặt '+x.qty+', đã trả/đổi '+(x.qty-rem)+', chỉ còn '+rem+' - không được vượt.';
    else rows.push({item:x.name,qty:q,price:x.price,cond:c,kind:RET(c)?'return':'swap'})});
   if(err){Swal.showValidationMessage(err);return false}
@@ -38705,24 +38757,102 @@ html.dark .ao-gt .ao-xr2 .ao-xs[data-c="ret_ok"]{background:rgba(244,63,94,.22);
  .ao-gt td:first-child{font-size:14px}
 }
 
-/* ===== V93: điện thoại - thẻ sản phẩm gọn, dễ thao tác; chân trang thấp hơn ===== */
+/* ===== V99: cảnh báo tồn kho hiện ngay sau tên SP: "Mắm bếp (Tồn 0)" ===== */
+.ao-gt .ao-nmt .ao-warn{display:inline;margin:0 0 0 6px;padding:0;background:none!important;color:#dc2626!important;font-size:inherit;font-weight:800;white-space:nowrap}
+html.dark .ao-gt .ao-nmt .ao-warn{color:#fca5a5!important}
+
+/* ===== V100: điện thoại = kiểu A (hàng gọn + nút − +, chạm tên mở rộng, nút ⋯); máy tính bảng = kiểu C (bảng + nút ⇄) ===== */
+.ao-sb,.ao-xt,.ao-sbtn,.ao-mi{display:none}
+.ao-stp2{display:flex;align-items:center}
+.ao-more{display:none}
+.ao-mcol{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ao-dt{font-size:11.5px;color:#475569;margin-top:2px;display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center}
+.ao-dl{font-weight:800;color:#0f766e;background:#ccfbf1;border-radius:999px;padding:0 8px;font-size:11px;line-height:17px}
+.ao-dl.t{color:#c2410c;background:#ffedd5}
+.ao-dl.l{color:#b91c1c;background:#fee2e2}
+html.dark .ao-dt{color:#cbd5e1}
+.ao-sheet button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;color:#334155}
+.ao-sheet button:hover{background:#f1f5f9}
+.ao-sheet button.dng{color:#b91c1c}
+html.dark .ao-sheet button{color:#e2e8f0}
+html.dark .ao-sheet button:hover{background:#334155}
+html.dark .ao-sheet button.dng{color:#fca5a5}
+
+/* ---------- MÁY TÍNH BẢNG (769 - 1099px) ---------- */
+@media (min-width:769px) and (max-width:1099px){
+ .ao-gt{display:block!important;width:100%;min-width:0!important}
+ .ao-gt tbody{display:block!important}
+ .ao-gt tr{display:grid!important;grid-template-columns:minmax(0,1fr) 62px 84px 172px 132px;column-gap:8px!important;row-gap:4px!important;align-items:center}
+ .ao-gt tr:first-child{padding:4px 12px!important;border-bottom:2px solid rgba(29,134,224,.28)!important}
+ .ao-gt tr:first-child th:nth-child(2),.ao-gt tr:first-child th:nth-child(7){display:none!important}
+ .ao-gt th{width:auto!important;padding:2px 0!important;border:0!important;text-align:center!important;font-size:10.5px!important;position:static!important}
+ .ao-gt th:nth-child(1){text-align:left!important;padding-left:0!important}
+ .ao-gt th:nth-child(6){text-align:right!important}
+ .ao-gt tr:not(:first-child){padding:7px 12px!important;margin:5px 0!important;background:#fff!important;border-radius:14px!important;border-left:4px solid #1d86e0!important;box-shadow:0 6px 10px -9px rgba(30,64,120,.55)}
+ .ao-gt tr.ao-r-short:not(:first-child){background:#fff8e1!important;border-left-color:#f59e0b!important}
+ .ao-gt tr.ao-r-ret:not(:first-child){background:#fff0f0!important;border-left-color:#ef4444!important}
+ .ao-gt tr.ao-r-sw:not(:first-child){background:#f5f0ff!important;border-left-color:#8b5cf6!important}
+ html.dark .ao-gt tr:not(:first-child){background:#1e293b!important}
+ .ao-gt td{display:block!important;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;height:auto!important;padding:0!important;min-width:0!important;text-align:center}
+ .ao-gt td[data-l]::before{display:none!important}
+ .ao-gt td:nth-child(1){text-align:left;font-size:14px;line-height:1.25;border-left:0!important;padding-left:0!important}
+ .ao-gt td:nth-child(2){display:none!important}
+ .ao-gt .ao-mi{display:inline;font-size:11.5px;color:#64748b;margin-left:5px;font-weight:600}
+ .ao-gt td:nth-child(3){font-weight:800;font-size:14px}
+ .ao-gt td:nth-child(4) .ao-tq{width:76px!important;height:38px!important;font-size:15px!important}
+ .ao-gt .ao-pr{display:flex;gap:5px;align-items:center}
+ .ao-gt .ao-pr .ao-ps{width:54px!important;height:38px!important;flex:none}
+ .ao-gt .ao-pr .ao-tp{flex:1;width:auto!important;min-width:0;height:38px!important;font-size:15px!important}
+ .ao-gt td:nth-child(6){display:flex!important;align-items:center;justify-content:flex-end;gap:8px;text-align:right!important;font-size:14px!important;color:#1d4ed8;font-weight:800;white-space:nowrap}
+ .ao-gt .ao-xt{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;font-size:15px;font-weight:800;cursor:pointer;padding:0;flex:none}
+ .ao-gt tr.ao-open .ao-xt{background:#fef3c7;border-color:#fcd34d;color:#b45309}
+ .ao-gt td:nth-child(7){grid-column:1/-1!important;text-align:left!important;background:#fff8e1!important;border-radius:10px!important;padding:6px 8px!important}
+ .ao-gt tr:not(.ao-open) td:nth-child(7){display:none!important}
+ .ao-gt td:nth-child(7)::before{display:block!important;content:"Đổi date / Trả hàng";font-size:10.5px;font-weight:800;color:#92400e;margin-bottom:3px}
+ .ao-gt .ao-xh{display:none}
+ /* thanh nút dưới */
+ .ao-dk.k-edit,.ao-dk.k-dup,.ao-dk.k-cancel,.ao-dk.k-del{display:none!important}
+ .ao-more{display:block}
+ .ao-more .ao-sheet{left:0;right:auto;min-width:200px}
+ .ao-sheet .s-zalo,.ao-sheet .s-in{display:none}
+}
+
+/* ---------- ĐIỆN THOẠI (≤ 768px) ---------- */
 @media (max-width:768px){
- .ao-gt tr{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px 8px!important;padding:10px 12px!important;border-radius:16px!important;margin:6px 0!important}
- .ao-gt td{gap:2px!important}
- .ao-gt td[data-l]::before{font-size:10px!important}
- .ao-gt td:nth-child(1){grid-column:1/-1;grid-row:1;font-size:15px;line-height:1.25;padding-bottom:2px!important}
- .ao-gt td:nth-child(2){grid-column:1/3;grid-row:2}
- .ao-gt td:nth-child(3){grid-column:3/5;grid-row:2}
- .ao-gt td:nth-child(6){grid-column:5/7;grid-row:2;text-align:right!important;align-items:flex-end!important}
- .ao-gt td:nth-child(6) b,.ao-gt td:nth-child(6){font-size:15px!important;color:#1d4ed8;font-weight:800}
- .ao-gt td:nth-child(4){grid-column:1/3;grid-row:3}
- .ao-gt td:nth-child(5){grid-column:3/7;grid-row:3}
- .ao-gt td:nth-child(7){grid-column:1/-1;grid-row:4;margin-top:2px}
- .ao-gt .ao-tq,.ao-gt .ao-tp,.ao-gt .ao-ps{height:38px!important;font-size:15px!important}
- .ao-gt td:nth-child(4) .ao-tq{width:100%!important}
+ .ao-gt{display:block!important;min-width:0!important}
+ .ao-gt tbody{display:block!important;background:#fff;border:1px solid rgba(100,116,139,.2);border-radius:16px;overflow:hidden}
+ html.dark .ao-gt tbody{background:#1e293b}
+ .ao-gt tr:first-child{display:none!important}
+ .ao-gt tr:not(:first-child){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:10px!important;row-gap:2px!important;padding:8px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid rgba(100,116,139,.2)!important;border-radius:0!important;background:transparent!important;align-items:center}
+ .ao-gt tr.ao-r-short:not(:first-child){background:rgba(251,191,36,.16)!important}
+ .ao-gt tr.ao-r-ret:not(:first-child){background:rgba(239,68,68,.11)!important}
+ .ao-gt tr.ao-r-sw:not(:first-child){background:rgba(139,92,246,.12)!important}
+ .ao-gt td{display:block!important;border:0!important;padding:0!important;height:auto!important;min-width:0!important;background:transparent!important;box-shadow:none!important}
+ .ao-gt td[data-l]::before{display:none!important}
+ .ao-gt td:nth-child(1){grid-column:1!important;grid-row:1/3!important;font-size:14px;line-height:1.25;text-align:left;cursor:pointer}
+ .ao-gt td:nth-child(1) .ao-nmt{display:block;font-weight:800}
+ .ao-gt .ao-sb{display:block;font-size:12px;color:#64748b;margin-top:2px;font-weight:600}
+ .ao-gt .ao-sb b{color:#0f172a}
+ html.dark .ao-gt .ao-sb b{color:#f1f5f9}
+ .ao-gt td:nth-child(2),.ao-gt td:nth-child(3){display:none!important}
+ .ao-gt td:nth-child(4){grid-column:2!important;grid-row:1!important;display:flex!important;justify-content:flex-end}
+ .ao-gt .ao-stp2{border:1px solid #cbd5e1;border-radius:999px;overflow:hidden;background:#fff}
+ html.dark .ao-gt .ao-stp2{background:#0f172a;border-color:#475569}
+ .ao-gt .ao-sbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;background:transparent;color:#1d86e0;font-size:22px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+ .ao-gt .ao-sbtn:disabled{opacity:.35}
+ .ao-gt .ao-stp2 .ao-tq{width:48px!important;height:36px!important;border:0!important;border-radius:0!important;background:transparent!important;text-align:center;font-size:16px!important;font-weight:800;padding:0!important;box-shadow:none!important}
+ .ao-gt td:nth-child(6){grid-column:2!important;grid-row:2!important;text-align:right!important;font-size:12.5px!important;color:#1d4ed8;font-weight:800;white-space:nowrap}
+ .ao-gt td:nth-child(5),.ao-gt td:nth-child(7){display:none!important}
+ .ao-gt tr.ao-open td:nth-child(5),.ao-gt tr.ao-open td:nth-child(7){display:block!important;grid-column:1/-1!important;background:#eaf4ff!important;border-radius:10px!important;padding:6px 8px!important;margin-top:4px}
+ html.dark .ao-gt tr.ao-open td:nth-child(5),html.dark .ao-gt tr.ao-open td:nth-child(7){background:#0f2a44!important}
+ .ao-gt tr.ao-open td:nth-child(5){grid-row:3!important}
+ .ao-gt tr.ao-open td:nth-child(7){grid-row:4!important;margin-top:0}
+ .ao-gt tr.ao-open td:nth-child(5)::before{display:block!important;content:"Đơn giá";font-size:10.5px;font-weight:800;color:#64748b;margin-bottom:2px}
+ .ao-gt tr.ao-open td:nth-child(7)::before{display:block!important;content:"Đổi date / Trả hàng";font-size:10.5px;font-weight:800;color:#64748b;margin-bottom:2px}
  .ao-gt .ao-pr{display:flex;gap:6px;align-items:center}
- .ao-gt .ao-pr .ao-ps{width:62px!important;flex:none}
- .ao-gt .ao-pr .ao-tp{flex:1;width:auto!important;min-width:0}
+ .ao-gt .ao-pr .ao-ps{width:62px!important;height:38px!important;flex:none}
+ .ao-gt .ao-pr .ao-tp{flex:1;width:auto!important;min-width:0;height:38px!important;font-size:15px!important}
+ .ao-gt .ao-xh{display:none}
  .ao-gt .ao-xl2{gap:6px}
  .ao-gt .ao-xr2{flex-wrap:nowrap;gap:6px}
  .ao-gt .ao-xr2 .ao-xq{width:56px!important;height:38px!important;flex:none}
@@ -38731,68 +38861,226 @@ html.dark .ao-gt .ao-xr2 .ao-xs[data-c="ret_ok"]{background:rgba(244,63,94,.22);
  .ao-gt .ao-xr2 .ao-xnw .ao-xs{width:30px!important;height:30px!important;right:4px;font-size:15px!important}
  .ao-gt .ao-xr2 .ao-x{width:30px;height:30px;flex:none}
  .ao-gt .ao-xr2 .ao-xadd{width:32px!important;height:32px!important;flex:none}
- .ao-gt .ao-xh{display:none}
- /* đầu trang chi tiết gọn hơn */
+ /* đầu trang gọn */
  .ao-tools .ao-sub{display:none!important}
  .ao-tl .ao-tn small{display:none}
  .ao-tl .ao-td{width:30px;height:30px;font-size:14px}
- /* chân trang: tổng tiền 1 hàng, nút dock nhỏ */
- #ao-sm{width:100%}
- #ao-sm .ao-sm{display:flex!important;gap:6px;flex-wrap:wrap;width:100%}
- #ao-sm .ao-sm>div{flex:1 1 42%;min-width:0;padding:6px 10px!important;white-space:nowrap}
+ /* thanh dưới: [←][⋯] Thực thu [Lưu] */
+ .ao-foot{display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;padding:8px 0 6px!important}
+ .ao-foot-l{flex:none;display:flex;gap:6px;overflow:visible!important}
+ .ao-foot-r{flex:1;min-width:0;display:flex!important;align-items:center;gap:6px!important;margin:0!important}
+ .ao-dk.k-zalo,.ao-dk.k-print,.ao-dk.k-edit,.ao-dk.k-dup,.ao-dk.k-cancel,.ao-dk.k-del{display:none!important}
+ .ao-dk span{display:none}
+ .ao-dk{min-width:44px;width:44px;height:44px;padding:0;border-radius:14px}
+ .ao-dk i{font-size:20px}
+ .ao-more{display:block;position:static}
+ #ao-sm{width:auto;flex:none}
+ #ao-sm .ao-sm{display:flex!important;gap:0;flex-wrap:nowrap}
+ #ao-sm .ao-sm>div:not(.ao-fin){display:none!important}
+ #ao-sm .ao-sm .ao-fin{padding:6px 10px!important;white-space:nowrap;min-width:0}
  #ao-sm .ao-sm small{font-size:10.5px}
- #ao-sm .ao-sm b{font-size:16px}
- .ao-foot{gap:6px!important;padding:8px 0 6px!important}
- .ao-foot-r{gap:6px!important}
- .ao-foot .ao-acts.ao-main .ao-btn{min-height:44px!important;font-size:15px}
- .ao-dk{min-width:56px;padding:4px 8px;font-size:11px}
- .ao-dk i{font-size:16px}
-}
-
-/* ===== V94: điện thoại - thẻ SP rất gọn (đơn nhiều SP), đổi/trả thu gọn khi không dùng ===== */
-.ao-mi,.ao-xt{display:none}
-@media (max-width:768px){
- .ao-gt tr{padding:8px 10px!important;margin:5px 0!important;gap:3px 8px!important}
- .ao-gt td:nth-child(2),.ao-gt td:nth-child(3){display:none!important}
- .ao-gt td:nth-child(1){grid-column:1/5!important;grid-row:1;display:block!important;font-size:14.5px;padding-bottom:0!important}
- .ao-gt td:nth-child(1) .ao-nmt{display:block;font-weight:800;line-height:1.25}
- .ao-gt .ao-mi{display:inline-block;font-size:12px;color:#64748b;margin:2px 8px 0 0;font-weight:600}
- .ao-gt .ao-mi b{color:#0f172a}
- .ao-gt .ao-xt{display:inline-block;margin-top:2px;height:22px;padding:0 9px;border-radius:999px;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;font-size:11px;font-weight:800;cursor:pointer}
- .ao-gt tr.ao-open .ao-xt{background:#fef3c7;border-color:#fcd34d;color:#b45309}
- .ao-gt td:nth-child(6){grid-column:5/7!important;grid-row:1!important;justify-content:flex-start}
- .ao-gt td:nth-child(6)::before{display:none!important}
- .ao-gt td:nth-child(4){grid-column:1/3!important;grid-row:2!important}
- .ao-gt td:nth-child(5){grid-column:3/7!important;grid-row:2!important}
- .ao-gt td:nth-child(4)::before{content:"SL giao"!important}
- .ao-gt td:nth-child(5)::before{content:"Đơn giá"!important}
- .ao-gt td:nth-child(7){grid-column:1/-1!important;grid-row:3!important;margin-top:0}
- .ao-gt tr:not(.ao-open) td:nth-child(7){display:none!important}
- .ao-gt .ao-tq,.ao-gt .ao-tp,.ao-gt .ao-ps{height:36px!important}
- .ao-gt .ao-xr2 .ao-xq,.ao-gt .ao-xr2 .ao-xnw .ao-xn{height:36px!important}
-}
-
-/* ===== V95: điện thoại - hàng 2 gồm SL đặt | SL giao (hẹp) | Sỉ/Lẻ + Đơn giá (hẹp) | Thành tiền ===== */
-@media (max-width:768px){
- .ao-gt tr{grid-template-columns:46px 62px minmax(0,1fr) auto!important;column-gap:8px!important;row-gap:4px!important}
- .ao-gt td:nth-child(1){grid-column:1/-1!important;grid-row:1!important;display:flex!important;flex-direction:row!important;align-items:flex-start;justify-content:space-between;gap:8px}
- .ao-gt td:nth-child(1) .ao-nmt{display:inline;flex:1;min-width:0}
- .ao-gt .ao-mi{display:inline;margin:0 0 0 4px;font-weight:600}
- .ao-gt .ao-xt{flex:none;margin-top:0}
- .ao-gt td:nth-child(3){display:flex!important;grid-column:1!important;grid-row:2!important;align-items:center;text-align:center!important;font-size:15px;font-weight:800;line-height:36px}
- .ao-gt td:nth-child(4){grid-column:2!important;grid-row:2!important}
- .ao-gt td:nth-child(5){grid-column:3!important;grid-row:2!important}
- .ao-gt td:nth-child(6){grid-column:4!important;grid-row:2!important;align-items:flex-end!important;justify-content:flex-start}
- .ao-gt td:nth-child(6)::before{display:block!important;content:"Thành tiền"!important}
- .ao-gt td:nth-child(6){font-size:14px!important;line-height:36px;white-space:nowrap}
- .ao-gt td:nth-child(3)::before,.ao-gt td:nth-child(4)::before,.ao-gt td:nth-child(5)::before,.ao-gt td:nth-child(6)::before{line-height:1.2;white-space:nowrap}
- .ao-gt .ao-pr{gap:4px!important}
- .ao-gt .ao-pr .ao-ps{width:50px!important;flex:none;padding:0 2px!important}
- .ao-gt .ao-pr .ao-tp{flex:1!important;min-width:0!important;width:auto!important;padding:0 8px!important}
- .ao-gt td:nth-child(4) .ao-tq{width:100%!important;padding:0 2px!important}
- .ao-gt td:nth-child(7){grid-row:3!important}
+ #ao-sm .ao-sm b{font-size:15px}
+ .ao-foot .ao-acts.ao-main{flex:1;padding:0!important;margin:0!important;min-width:0}
+ .ao-foot .ao-acts.ao-main .ao-btn{width:100%;min-height:46px!important;padding:0 8px!important;font-size:14px;white-space:normal;line-height:1.15}
+ .ao-lt{display:none}
+ /* bảng nút phụ trượt từ dưới */
+ .ao-more[open]::after{content:"";position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9998}
+ .ao-more .ao-sheet{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:9999;border-radius:22px 22px 0 0;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px))!important;background:#fff;box-shadow:0 -14px 30px -10px rgba(15,23,42,.45);min-width:0}
+ html.dark .ao-more .ao-sheet{background:#1e293b}
+ .ao-more .ao-sheet::before{content:"";display:block;width:42px;height:4px;border-radius:2px;background:#cbd5e1;margin:0 auto 6px}
+ .ao-more .ao-sheet button{display:flex;align-items:center;gap:12px;padding:13px 6px;font-size:15px;border-radius:0;border-bottom:1px solid rgba(100,116,139,.18)}
+ .ao-more .ao-sheet button:last-child{border-bottom:0}
 }
 </style>
+
+<style id="ao-v100-mobile">
+/* ===== V100: điện thoại - dòng sản phẩm gọn (Sỉ/Lẻ + giá dưới tên, chip đổi date, vuốt trái) + danh sách đại lý gọn ===== */
+.ao-ptb,.ao-ca,.ao-swp,.ao-cp,.ao-xb,.ao-xq3,.ao-qk{display:none}
+.ao-gt td.ao-swp{display:none!important}
+.ao-xc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 11px;border-radius:999px;font-size:12.5px;font-weight:700;background:#fef3c7;color:#b45309;white-space:nowrap;max-width:100%;cursor:pointer}
+.ao-xc[data-c="expired"],.ao-xc[data-c="ret_bad"]{background:#fee2e2;color:#b91c1c}
+.ao-xc[data-c="ret_ok"]{background:#ffe4e6;color:#be123c}
+.ao-xc small{font-weight:500;max-width:90px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
+.ao-xcx{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.1);font-size:11px;font-style:normal;flex:none}
+html.dark .ao-xc{background:rgba(245,158,11,.22);color:#fbbf24}
+html.dark .ao-xc[data-c="expired"],html.dark .ao-xc[data-c="ret_bad"]{background:rgba(239,68,68,.22);color:#fca5a5}
+html.dark .ao-xc[data-c="ret_ok"]{background:rgba(244,63,94,.22);color:#fda4af}
+@media (max-width:768px){
+ /* --- dòng sản phẩm --- */
+ #ao-box .ao-gt tr:not(:first-child){position:relative;overflow:hidden;touch-action:pan-y}
+ #ao-box .ao-gt tr:not(:first-child)>td:not(.ao-swp){transition:transform .22s ease}
+ #ao-box .ao-gt tr.ao-swo>td:not(.ao-swp){transform:translateX(-168px)}
+ #ao-box .ao-gt td:nth-child(1){grid-row:1!important}
+ #ao-box .ao-gt .ao-sb{display:none!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5){display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;justify-content:flex-start!important;width:auto!important;grid-column:1!important;grid-row:2!important;align-items:center;gap:6px;background:transparent!important;padding:0!important;margin:2px 0 0!important;border-radius:0!important;text-align:left}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5)::before{display:inline!important;content:attr(data-dat) " ·"!important;font-size:12px!important;font-weight:600!important;color:#64748b!important;margin:0!important;white-space:nowrap;text-transform:none!important;letter-spacing:normal!important;width:auto!important;flex:none!important}
+ #ao-box .ao-gt .ao-pr{display:flex;gap:6px;align-items:center;flex:none}
+ #ao-box .ao-gt .ao-pr .ao-ps{display:none!important}
+ #ao-box .ao-gt .ao-ptb{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:999px;border:0;background:#1d86e0;color:#fff;font-size:12px;font-weight:700;cursor:pointer;flex:none}
+ #ao-box .ao-gt .ao-ptb.le{background:#fef3c7;color:#b45309}
+ #ao-box .ao-gt .ao-ptb:disabled{opacity:.5}
+ #ao-box .ao-gt .ao-pr .ao-tp{width:88px!important;flex:none!important;height:28px!important;font-size:14px!important;font-weight:700;border:0!important;border-bottom:1.5px solid #94a3b8!important;border-radius:0!important;background:transparent!important;padding:0 2px!important;text-align:left;box-shadow:none!important}
+ #ao-box .ao-gt tr.ao-open td:nth-child(7){grid-row:3!important;padding:6px!important;margin-top:6px!important}
+ #ao-box .ao-gt tr.ao-open td:nth-child(7)::before{content:none!important;display:none!important}
+ /* chip + ô nhập nối tiếp nhau, hết chỗ mới xuống dòng */
+ #ao-box .ao-gt .ao-xl2{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}
+ #ao-box .ao-gt .ao-xr2{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;flex:1 1 170px;min-width:170px}
+ #ao-box .ao-gt .ao-xr2 .ao-xq{width:46px!important;height:34px!important;flex:none;font-size:14px!important}
+ #ao-box .ao-gt .ao-xr2 .ao-xnw{flex:1 1 0!important;order:0!important;min-width:0}
+ #ao-box .ao-gt .ao-xr2 .ao-xnw .ao-xn{height:34px!important;font-size:13px!important;padding:0 34px 0 10px!important}
+ #ao-box .ao-gt .ao-xr2 .ao-xnw .ao-xs{font-size:0!important;color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:14px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10h13l-3-3M17 14H4l3 3'/%3E%3C/svg%3E")}
+ #ao-box .ao-gt .ao-xr2 .ao-xs[data-c="ok"]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d97706' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10h13l-3-3M17 14H4l3 3'/%3E%3C/svg%3E")}
+ #ao-box .ao-gt .ao-xr2 .ao-xs[data-c="expired"],#ao-box .ao-gt .ao-xr2 .ao-xs[data-c="ret_bad"]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10h13l-3-3M17 14H4l3 3'/%3E%3C/svg%3E")}
+ #ao-box .ao-gt .ao-xr2 .ao-xs[data-c="ret_ok"]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e11d48' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10h13l-3-3M17 14H4l3 3'/%3E%3C/svg%3E")}
+ #ao-box .ao-gt .ao-xs option{font-size:14px;color:#0f172a}
+ #ao-box .ao-gt .ao-xl2>.ao-xadd{width:34px!important;height:34px!important;padding:0!important;border-radius:50%!important;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1}
+ /* --- vuốt trái: Đổi date / Trả hàng / Giao 0 --- */
+ #ao-box .ao-gt td.ao-swp{display:flex!important;position:static!important;grid-column:1/-1!important;grid-row:1/3!important;justify-self:end!important;align-self:stretch!important;width:168px;flex-direction:row!important;flex-wrap:nowrap!important;height:auto!important;padding:0!important;margin:-6px -10px -6px 0!important;transform:translateX(100%);visibility:hidden;pointer-events:none;transition:transform .22s ease,visibility 0s .22s;background:transparent!important;z-index:2}
+ #ao-box .ao-gt td.ao-swp:empty{display:none!important}
+ #ao-box .ao-gt tr.ao-swo>td.ao-swp{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform .22s ease}
+ #ao-box .ao-gt .ao-sa{flex:1 1 0;min-width:0;height:100%;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:700;color:#fff;cursor:pointer;padding:0}
+ #ao-box .ao-gt .ao-sa i{font-style:normal;font-size:16px;line-height:1}
+ #ao-box .ao-gt .ao-sa{font-size:11px!important}
+ #ao-box .ao-gt .a-dt{background:#f59e0b}#ao-box .ao-gt .a-rt{background:#ef4444}#ao-box .ao-gt .a-z{background:#64748b}
+ /* --- danh sách đại lý: mỗi đại lý gọn, chạm thẻ để mở đơn --- */
+ #ao-list .ao-card{padding:8px 10px!important;border-radius:14px!important;gap:8px!important;margin-bottom:6px!important;box-shadow:none!important}
+ #ao-list .ao-card .ao-ic{display:none!important}
+ #ao-list .ao-card .ao-addr,#ao-list .ao-card .ao-mini,#ao-list .ao-card .ao-qa,#ao-list .ao-card .ao-qb{display:none!important}
+ #ao-list .ao-card .ao-dt span:first-child{display:none!important}
+ #ao-list .ao-card .ao-cb{gap:2px!important;min-width:0}
+ #ao-list .ao-r1{display:flex!important;align-items:center;gap:6px}
+ #ao-list .ao-r1>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+ #ao-list .ao-r1 .ao-pill{flex:none}
+ #ao-list:not(.ao-searching) .ao-card:not(.has),#ao-list:not(.ao-searching) .ao-sec-no{display:none!important}
+ /* V105: thu gọn dòng sản phẩm cho sát demo (2 dòng: tên / Đặt · Sỉ · giá) */
+ #ao-box .ao-gt tr:not(:first-child){padding:6px 10px!important;row-gap:0!important}
+ #ao-box .ao-gt td:nth-child(1){align-self:end!important;font-size:14px!important;line-height:1.2!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5){align-self:start!important;margin:1px 0 0!important;gap:4px!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5)::before{font-size:12px!important;font-weight:500!important}
+ #ao-box .ao-gt .ao-stp2{height:30px!important}
+ #ao-box .ao-gt .ao-stp2 .ao-sbtn{width:30px!important;height:30px!important;font-size:20px!important}
+ #ao-box .ao-gt .ao-stp2 .ao-tq{width:38px!important;height:30px!important;font-size:15px!important}
+ #ao-box .ao-gt td:nth-child(6){align-self:start!important;font-size:13px!important;margin-top:1px}
+ #ao-box .ao-gt .ao-ptb{height:22px!important;padding:0 8px!important;font-size:11.5px!important}
+ #ao-box .ao-gt .ao-pr .ao-tp{width:72px!important;height:22px!important;font-size:13px!important;font-weight:600!important;border-bottom:1px dashed #94a3b8!important}
+ /* V106: căn thẳng hàng tên / SL / giá / thành tiền */
+ #ao-box .ao-gt tr:not(:first-child){grid-template-rows:auto auto!important;align-items:center!important}
+ #ao-box .ao-gt td:nth-child(1),#ao-box .ao-gt td:nth-child(4){align-self:center!important;margin:0!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5),#ao-box .ao-gt td:nth-child(6){align-self:center!important;margin:0!important;min-height:26px;line-height:1.1}
+ #ao-box .ao-gt .ao-pr .ao-tp{min-height:0!important;line-height:22px!important;padding:0 2px!important;margin:0!important}
+ #ao-box .ao-gt .ao-ptb{margin:0!important}
+ /* V108: nút ⇄ to trên dòng giá + hàng chọn nhanh trong khung mở (thay cho vuốt) */
+ #ao-box .ao-gt .ao-xb{display:inline-flex!important;align-items:center;justify-content:center;position:relative;flex:none;margin-left:auto!important;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#64748b;font-size:20px;cursor:pointer}
+ #ao-box .ao-gt .ao-xb i{font-style:normal;line-height:1}
+ #ao-box .ao-gt .ao-xb.on,#ao-box .ao-gt tr.ao-open .ao-xb{background:#fef3c7;color:#b45309;border-color:transparent}
+ #ao-box .ao-gt .ao-xb em{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+ #ao-box .ao-gt .ao-pr .ao-tp{flex:0 1 72px!important;min-width:40px!important}
+ #ao-box .ao-gt .ao-xq3{display:flex!important;flex:1 1 100%;width:100%;gap:6px}
+ #ao-box .ao-gt .ao-xq3 button{flex:1;height:34px;border:0;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer}
+ #ao-box .ao-gt .ao-xq3 .b1{background:#fef3c7;color:#b45309}#ao-box .ao-gt .ao-xq3 .b2{background:#fee2e2;color:#b91c1c}#ao-box .ao-gt .ao-xq3 .b3{background:#e2e8f0;color:#475569}
+ #ao-box .ao-gt .ao-xl2>.ao-xadd{display:none!important}
+ #ao-box .ao-gt .ao-xr2 .ao-x{width:30px;height:30px;flex:none;padding:0;border-radius:50%}
+ /* V109: lưới 3 cột thẳng hàng: [tên + giá] [nút ⇄] [SL + thành tiền] */
+ #ao-box .ao-gt tr:not(:first-child){grid-template-columns:minmax(0,1fr) auto auto!important;column-gap:8px!important;row-gap:4px!important;align-items:center!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(1){grid-column:1!important;grid-row:1!important;min-width:0;align-self:center!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(4){grid-column:3!important;grid-row:1!important;justify-self:end!important;align-self:center!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(6){grid-column:3!important;grid-row:2!important;justify-self:end!important;align-self:center!important;text-align:right!important;min-height:0!important;font-size:14px!important;font-weight:800!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5){display:contents!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(5)::before{display:none!important;content:none!important}
+ #ao-box .ao-gt tr:not(:first-child) .ao-pr{grid-column:1!important;grid-row:2!important;align-self:center!important;min-width:0;display:flex!important;align-items:center;gap:4px;flex-wrap:nowrap}
+ #ao-box .ao-gt tr:not(:first-child) .ao-pr::before{content:attr(data-dat) " ·";font-size:12px;font-weight:500;color:#64748b;white-space:nowrap;margin-right:2px}
+ #ao-box .ao-gt tr:not(:first-child) .ao-xb{grid-column:2!important;grid-row:1/3!important;align-self:center!important;justify-self:center!important;margin:0!important;width:40px;height:40px}
+ #ao-box .ao-gt tr.ao-open td:nth-child(7){grid-column:1/-1!important;grid-row:3!important}
+ /* V110: ô giá không gạch chân, có dấu chấm nghìn; thành tiền nhỏ lại */
+ #ao-box .ao-gt .ao-pr .ao-tp{border:0!important;border-bottom:0!important;background:transparent!important;box-shadow:none!important;text-align:left!important;font-size:13px!important;font-weight:700!important;padding:0 4px!important;border-radius:6px!important;color:inherit}
+ #ao-box .ao-gt .ao-pr .ao-tp:focus{background:#eff6ff!important;outline:1.5px solid #1d86e0!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(6),#ao-box .ao-gt tr:not(:first-child) td:nth-child(6) b{font-size:12.5px!important;font-weight:700!important}
+ /* V111: thu gọn chiều cao dòng sản phẩm */
+ #ao-box .ao-gt tr:not(:first-child){padding:5px 10px!important;row-gap:0!important;column-gap:6px!important;min-height:0!important;grid-template-rows:auto auto!important;grid-auto-rows:min-content!important}
+ #ao-box .ao-gt tr:not(:first-child)>td{padding:0!important;margin:0!important;min-height:0!important;height:auto!important}
+ #ao-box .ao-gt tr:not(:first-child) td:nth-child(1){line-height:1.15!important}
+ #ao-box .ao-gt tr:not(:first-child) .ao-pr{height:24px;line-height:1}
+ #ao-box .ao-gt .ao-stp2{height:28px!important}
+ #ao-box .ao-gt .ao-stp2 .ao-sbtn{width:26px!important;height:28px!important;font-size:18px!important}
+ #ao-box .ao-gt .ao-stp2 .ao-tq{width:34px!important;height:28px!important;font-size:14px!important}
+ #ao-box .ao-gt tr:not(:first-child) .ao-xb{width:32px!important;height:32px!important;font-size:17px!important}
+ #ao-box .ao-gt .ao-ptb{height:20px!important;font-size:11px!important;padding:0 7px!important}
+ #ao-box .ao-gt .ao-pr .ao-tp{height:20px!important;line-height:20px!important}
+ #ao-box .ao-gt tr.ao-open td:nth-child(7){margin-top:5px!important;padding:6px!important}
+ /* V112: nút ⇄ đổi date / trả hàng màu nổi bật */
+ #ao-box .ao-gt tr:not(:first-child) .ao-xb{background:#f59e0b!important;color:#fff!important;border:0!important;box-shadow:0 2px 6px rgba(245,158,11,.5)!important}
+ #ao-box .ao-gt tr:not(:first-child) .ao-xb.on,#ao-box .ao-gt tr.ao-open:not(:first-child) .ao-xb{background:#ea580c!important;color:#fff!important;box-shadow:0 2px 6px rgba(234,88,12,.5)!important}
+ /* V113: Tạo đơn mới kiểu C - chọn đại lý xong vào thẳng danh sách sản phẩm */
+ #ao-box .ao-hotbox{display:none!important}
+ #ao-box .ao-qk{display:block!important}
+ #ao-box #ao-lbl,#ao-box #ao-ln{display:none!important}
+ #ao-box .ao-fright.ao-noag>:not(#ao-ag){display:none!important}
+ #ao-box #ao-agl .ao-ag{padding:6px 10px!important;gap:8px!important;min-height:0!important;border-radius:10px!important;margin-bottom:4px!important}
+ #ao-box #ao-agl .ao-ag .ao-ic,#ao-box #ao-agl .ao-ag>svg,#ao-box #ao-agl .ao-ag>img{display:none!important}
+ #ao-box #ao-ag .ao-ag.on{padding:6px 10px!important;margin-bottom:6px!important}
+ #ao-box #ao-ag .ao-ag.on .ao-sub{display:none!important}
+ #ao-box .ao-2 .ao-lb{font-size:11px!important;margin:0 0 2px!important}
+ #ao-box .ao-2 .ao-in{height:36px!important;font-size:14px!important;padding:0 8px!important}
+ #ao-box .ao-qd{margin:4px 0 6px!important}
+ #ao-box .ao-qk .ao-lb{margin:6px 0 4px!important}
+ #ao-box .ao-qlast{margin-bottom:4px}
+ #ao-box .ao-qr{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(148,163,184,.35)}
+ #ao-box .ao-qn{flex:1;min-width:0}
+ #ao-box .ao-qn b{display:block;font-size:13.5px;line-height:1.2;font-weight:700}
+ #ao-box .ao-qr.on .ao-qn b{color:#1d4ed8}
+ #ao-box .ao-qs{display:flex;align-items:center;gap:4px;font-size:11.5px;color:#64748b}
+ #ao-box .ao-qp{width:76px!important;height:20px!important;border:0!important;background:transparent!important;font-size:12px!important;font-weight:600;padding:0 2px!important;box-shadow:none!important;color:inherit}
+ #ao-box .ao-qr .ao-stp{flex:none}
+ #ao-box .ao-qr .ao-qi{width:44px!important;height:30px!important;text-align:center;padding:0!important}
+ #ao-box .ao-sbar{position:sticky;bottom:0;background:#fff;z-index:3;padding-top:8px}
+ html.dark #ao-box .ao-sbar{background:#0f172a}
+ /* V114: dòng đại lý không bị co lại / chồng chéo */
+ #ao-box #ao-agl .ao-ag{flex:0 0 auto!important;min-height:46px!important;height:auto!important;overflow:visible!important;align-items:center!important}
+ #ao-box #ao-agl .ao-ag .ao-cb{min-width:0;overflow:visible!important;line-height:1.25}
+ #ao-box #ao-agl .ao-ag .ao-cb b{display:block;font-size:14px}
+ #ao-box #ao-agl .ao-ag .ao-sub{display:block;font-size:11.5px;margin-top:1px}
+ #ao-box #ao-agl,#ao-box .ao-aglist{display:block!important}
+ #ao-box .ao-fright>*,#ao-box .ao-qk>*{flex-shrink:0!important}
+ #ao-list .ao-card.has .ao-cb>*:not(.ao-cp){display:none!important}
+ #ao-list .ao-card.has .ao-cp{display:flex!important;align-items:center;gap:8px;width:100%}
+ #ao-list .ao-card.has{background:#fff!important;border:1px solid #e2e8f0!important;box-shadow:none!important}
+ #ao-list .ao-card.has.islate{box-shadow:inset 4px 0 0 #ef4444!important}
+ html.dark #ao-list .ao-card.has{background:#1e293b!important;border-color:#334155!important}
+ .ao-cpm{flex:1;min-width:0}.ao-cp1{display:flex;align-items:center;gap:6px;min-width:0}
+ .ao-cp1 b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ .ao-cpd{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap;flex:none}
+ .ao-cpd.dr{background:#fee2e2;color:#b91c1c}.ao-cpd.da{background:#fef3c7;color:#b45309}.ao-cpd.dg{background:#dcfce7;color:#15803d}
+ .ao-cp2{font-size:12px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ao-cpt{font-weight:800;color:#1d4ed8;font-size:14px;white-space:nowrap}
+ .ao-cpb{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;text-decoration:none}
+ .ao-cpb.p{background:#dcfce7;color:#15803d}.ao-cpb.m{background:#dbeafe;color:#1d4ed8}
+ #ao-list .ao-ca{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:rgba(29,134,224,.14);font-size:16px;text-decoration:none;flex:none}
+}
+</style>
+
+<script>
+/* V100: vuốt trái dòng sản phẩm (điện thoại, hỗ trợ cả chuột khi cửa sổ hẹp) để hiện nút Đổi date / Trả hàng / Giao 0 */
+(function(){
+ if(window.__aoSwipe)return;window.__aoSwipe=1;
+ var sx=0,sy=0,tr=null,dx=0,mv=false,down=false;
+ function closeAll(except){document.querySelectorAll('.ao-gt tr.ao-swo').forEach(function(r){if(r!==except)r.classList.remove('ao-swo')})}
+ function st(target,x,y){
+  var t=target&&target.closest?target.closest('.ao-gt tr'):null;
+  if(!t||t===t.parentNode.firstElementChild){closeAll(null);tr=null;return}
+  closeAll(t);tr=null;mv=false;dx=0;
+  if(window.innerWidth>768||!t.querySelector('.ao-swp button'))return;
+  if(target.closest('input,select,textarea,.ao-swp'))return;
+  sx=x;sy=y;tr=t;down=true}
+ function mvf(x,y){if(!tr||!down)return;dx=x-sx;var dy=y-sy;if(!mv&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5)mv=true}
+ function en(){if(!tr)return;if(mv){if(dx<-40)tr.classList.add('ao-swo');else if(dx>40)tr.classList.remove('ao-swo')}tr=null;mv=false;down=false}
+ document.addEventListener('touchstart',function(e){var p=e.touches[0];st(e.target,p.clientX,p.clientY)},{passive:true});
+ document.addEventListener('touchmove',function(e){var p=e.touches[0];mvf(p.clientX,p.clientY)},{passive:true});
+ document.addEventListener('touchend',en,{passive:true});
+ document.addEventListener('mousedown',function(e){if(e.button===0)st(e.target,e.clientX,e.clientY)});
+ document.addEventListener('mousemove',function(e){mvf(e.clientX,e.clientY)});
+ document.addEventListener('mouseup',en);
+})();
+</script>
 
 <script>
 (function(){var m=null,sl=null;
