@@ -34060,12 +34060,13 @@ html.dark #home-agenda-body .ha-sec { color:#94a3b8; } html.dark #home-agenda-bo
         function orderRow(it, kind) {
             var o = it.order, c = kind === 'late' ? '#dc2626' : kind === 'today' ? '#ea580c' : kind === 'soon' ? '#0d9488' : '#64748b';
             var fd = function (k) { if (!k) return '—'; var q = String(k).split('-'); return q.length === 3 ? q[2] + '/' + q[1] + '/' + q[0] : k; };
+            var gq = o.expectedDate ? String(o.expectedDate).split('-') : [], gw = gq.length === 3 ? WD[new Date(Date.UTC(+gq[0], +gq[1] - 1, +gq[2])).getUTCDay()] + ' ' : '';
             var left;
             if (!it.key) left = 'Chưa hẹn';
             else { var diff = dayNum(it.key) - t0; left = diff < 0 ? 'Quá ' + (-diff) + ' ngày' : diff === 0 ? 'Hôm nay' : 'Còn ' + diff + ' ngày'; }
             return '<div class="ha-row ha-ord ' + (kind === 'late' || kind === 'today' ? kind : '') + '" style="--c:' + c + '" onclick="aoOpenOrder(\'' + esc(o.id) + '\')">' +
-                '<div class="ha-date">' + left + '</div>' +
-                '<div class="ha-title"><b>🏬 ' + esc(o.customerName || 'Đại lý') + '</b><div class="ha-oi">📅 Đặt ' + fd(o.orderDate) + ' · 🚚 Giao ' + fd(o.expectedDate) + '</div></div></div>';
+                '<div class="ha-date">' + left + (it.key ? '<small>Giao ' + gw + it.key.split('-')[2] + '/' + it.key.split('-')[1] + '</small>' : '') + '</div>' +
+                '<div class="ha-title"><b>🏬 ' + esc(o.customerName || 'Đại lý') + '</b><div class="ha-oi"><span class="ha-o">📅 Đặt ' + fd(o.orderDate) + '</span><span class="ha-g">🚚 Giao ' + gw + fd(o.expectedDate) + '</span></div></div></div>';
         }
         function row(it, kind) {
             if (it.order) return orderRow(it, kind);
@@ -37873,6 +37874,7 @@ function groups(){
  var base=function(a,b){return(b.open.length-a.open.length)||((b.orders.length>0)-(a.orders.length>0))||b.last.localeCompare(a.last)||a.name.localeCompare(b.name,'vi')};
  return list.sort(sortM==='name'?function(a,b){return a.name.localeCompare(b.name,'vi')}:sortM==='late'?function(a,b){return(b.late.length-a.late.length)||base(a,b)}:base);
 }
+window.aoNoTog=function(){window.__aoNoOpen=!window.__aoNoOpen;window.aoRender()};
 window.aoRender=function(){
  var q=($('ao-q')&&$('ao-q').value||'').toLowerCase().trim();gl=groups();var cu=typeof getCurrentUser==='function'?getCurrentUser():null;$('ao-hello').textContent='Xin chào'+(cu&&(cu.name||cu.username)?', '+(cu.name||cu.username):'')+' 👋';
  var chips=[['all','Tất cả'],['has','Có đơn'],['pending','Chờ giao'],['today','Giao hôm nay'],['late','Trễ hạn']];
@@ -37886,26 +37888,30 @@ window.aoRender=function(){
  $('ao-vm').innerHTML='<button class="'+(vm==='st'?'on':'')+'" onclick="aoVm(\'st\')">🏪 Theo cửa hàng</button><button class="'+(vm==='od'?'on':'')+'" onclick="aoVm(\'od\')">🧾 Theo đơn hàng</button>';
  $('ao-chart').innerHTML='';
  if(vm==='od'){odRender(q);return}
- var hasArr=[],noArr=[];gl.forEach(function(g,i){
+ var waitArr=[],doneArr=[],noArr=[],waitSum=0;gl.forEach(function(g,i){
   if(!match(g,filter))return;
   if(q&&((g.name+' '+g.phone+' '+g.address+' '+g.orders.map(function(o){return o.code+' '+(o.items||[]).map(function(x){return x.name}).join(' ')}).join(' ')).toLowerCase().indexOf(q)<0))return;
-  var has=g.orders.length>0;
-  (has?hasArr:noArr).push('<div class="ao-card'+(has?' has':'')+(g.late.length?' islate':'')+'" data-gk="'+esc(gk(g))+'" onclick="aoAg('+i+')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb">'+(has?cpHtml(g):'')+'<div class="ao-r1"><b>'+esc(g.name)+'</b>'+(g.open.length?'<span class="ao-pill s-shipped">'+g.open.length+' đơn</span>':'')+(g.id?'<button class="ao-qa" title="Tạo đơn" onclick="event.stopPropagation();aoNew(\''+g.id+'\')">＋</button>':'')+(g.phone?'<a class="ao-ca" title="Gọi" href="tel:'+esc(String(g.phone).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">📞</a>':'')+((g.address||g.name)?'<a class="ao-ca" title="Chỉ đường" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(g.address||g.name)+'" onclick="event.stopPropagation()">📍</a>':'')+'</div>'+
+  var has=g.orders.length>0;if(has&&g.open.length)waitSum+=g.sum;
+  (has?(g.open.length?waitArr:doneArr):noArr).push('<div class="ao-card'+(has?' has':'')+(g.late.length?' islate':'')+'" data-gk="'+esc(gk(g))+'" onclick="aoAg('+i+')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb">'+(has?cpHtml(g):'')+'<div class="ao-r1"><b>'+esc(g.name)+'</b>'+(g.open.length?'<span class="ao-pill s-shipped">'+g.open.length+' đơn</span>':'')+(g.id?'<button class="ao-qa" title="Tạo đơn" onclick="event.stopPropagation();aoNew(\''+g.id+'\')">＋</button>':'')+(g.phone?'<a class="ao-ca" title="Gọi" href="tel:'+esc(String(g.phone).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">📞</a>':'')+((g.address||g.name)?'<a class="ao-ca" title="Chỉ đường" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(g.address||g.name)+'" onclick="event.stopPropagation()">📍</a>':'')+'</div>'+
   '<div class="ao-sub ao-addr">'+esc([g.address,g.phone].filter(Boolean).join(' · '))+'</div>'+
-  (has?'<div class="ao-mini">'+['pending','shipping','delivered'].map(function(k){var n=g.orders.filter(function(o){return o.status===k}).length;return n?'<span class="ao-pill s-'+ST[k][1]+'">'+ST[k][0]+' '+n+'</span>':''}).join('')+(g.late.length?'<span class="ao-late">• '+g.late.length+' trễ</span>':'')+'</div>'+(g.act.slice(0,2).map(function(o){return'<div class="ao-mrow"><div class="ao-mcol"><span class="ao-sub">'+esc(o.code)+' · <b>'+money(o.total)+'</b></span><div class="ao-dt"><span>📅 Đặt '+vd(o.orderDate)+'</span><span>🚚 Giao '+vd(o.expectedDate)+'</span>'+dleft(o)+'</div></div>'+qb(o)+'</div>'}).join(''))+(g.act.length>2?'<div class="ao-sub">+'+(g.act.length-2)+' đơn khác cần xử lý</div>':''):'<div class="ao-sub">Chưa có đơn</div>')+'</div></div>')});
+  (has?'<div class="ao-mini">'+['pending','shipping','delivered'].map(function(k){var n=g.orders.filter(function(o){return o.status===k}).length;return n?'<span class="ao-pill s-'+ST[k][1]+'">'+ST[k][0]+' '+n+'</span>':''}).join('')+(g.late.length?'<span class="ao-late">• '+g.late.length+' trễ</span>':'')+'</div>'+(g.act.slice(0,2).map(function(o){return'<div class="ao-mrow"><div class="ao-mcol"><span class="ao-sub">'+esc(o.code)+' · <b>'+money(o.total)+'</b></span><div class="ao-dt">'+dts(o)+dleft(o)+'</div></div>'+qb(o)+'</div>'}).join(''))+(g.act.length>2?'<div class="ao-sub">+'+(g.act.length-2)+' đơn khác cần xử lý</div>':''):'<div class="ao-sub">Chưa có đơn</div>')+'</div></div>')});
  var hideNo=false;$('ao-list').classList.toggle('ao-searching',!!q);
- var out=(hasArr.length?['<div class="ao-sec">📦 Có đơn <span>'+hasArr.length+'</span></div>']:[]).concat(hasArr,(!hideNo&&noArr.length)?['<div class="ao-sec ao-sec-no">🏪 Chưa có đơn <span>'+noArr.length+'</span></div>']:[],hideNo?[]:noArr);
+ var sec=function(cls,t,a,ex){return a.length?['<div class="ao-sec '+cls+'"><span class="ao-sn">'+t+'</span> <span>'+a.length+'</span>'+(ex?'<em>'+ex+'</em>':'')+'</div>'].concat(a):[]};
+ var out=sec('ao-sec-wait','⏳ Chờ giao',waitArr,waitSum?money(waitSum):'').concat(sec('ao-sec-done','✅ Đã giao',doneArr),hideNo?[]:(noArr.length?['<div class="ao-sec ao-sec-no ao-sec-tog" onclick="aoNoTog()"><span class="ao-sn">'+((window.__aoNoOpen||q)?'▼':'▶')+' 🏪 Chưa có đơn</span> <span>'+noArr.length+'</span><em>'+(q?'Kết quả tìm':(window.__aoNoOpen?'Thu gọn':'Bấm để mở'))+'</em></div>'].concat((window.__aoNoOpen||q)?noArr:[]):[]));
  $('ao-list').innerHTML=out.length?out.join(''):'<div class="ao-sub">Không có cửa hàng nào phù hợp.</div>';
 };
 var IC_TEL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',IC_MAP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z"/></svg>';
-function cpHtml(g){var os=g.act.length?g.act:g.open;if(!os.length)return'';
+function cpHtml(g){var os=g.act.length?g.act:g.open;if(!os.length&&g.orders.length)os=[g.orders.slice().sort(function(a,b){return(b.orderDate||'').localeCompare(a.orderDate||'')})[0]];if(!os.length)return'';
  var o=os.slice().sort(function(a,b){return(a.expectedDate||'9').localeCompare(b.expectedDate||'9')})[0];
  var t=new Date();t.setHours(0,0,0,0);var dd=o.expectedDate?Math.round((new Date(o.expectedDate+'T00:00:00')-t)/864e5):null;
- var pill=dd==null?'':'<span class="ao-cpd '+(dd<=1?'dr':dd<=3?'da':'dg')+'">'+(dd<0?'Quá '+(-dd)+' ngày':dd===0?'Hôm nay':'Còn '+dd+' ngày')+'</span>';
+ var pill=!g.open.length?'<span class="ao-cpd dg">'+(o.invoiced?'Đã chốt':'Đã giao')+'</span>':dd==null?'':'<span class="ao-cpd '+(dd<=1?'dr':dd<=3?'da':'dg')+'">Giao '+(o.expectedDate?['CN','T2','T3','T4','T5','T6','T7'][new Date(o.expectedDate+'T00:00:00').getDay()]+' '+o.expectedDate.slice(8,10)+'/'+o.expectedDate.slice(5,7):'')+' · '+(dd<0?'Quá '+(-dd)+' ngày':dd===0?'Hôm nay':'Còn '+dd+' ngày')+'</span>';
  var sum=os.reduce(function(s,x){return s+(x.total||0)},0),st=(ST[o.status]||ST.pending)[0];
  var tel=g.phone?'<a class="ao-cpb p" title="Gọi" href="tel:'+esc(String(g.phone).replace(/[^0-9+]/g,''))+'" onclick="event.stopPropagation()">'+IC_TEL+'</a>':'';
  var map=(g.address||g.name)?'<a class="ao-cpb m" title="Chỉ đường" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(g.address||g.name)+'" onclick="event.stopPropagation()">'+IC_MAP+'</a>':'';
  return'<div class="ao-cp"><div class="ao-cpm"><div class="ao-cp1"><b>'+esc(g.name)+'</b>'+pill+'</div><div class="ao-cp2">'+esc(o.code)+' · '+st+' · '+(o.items||[]).length+' dòng hàng'+(os.length>1?' · +'+(os.length-1)+' đơn':'')+'</div></div><div class="ao-cpt">'+money(sum)+'</div>'+tel+map+'</div>'}
+function dts(o,sep){var W=['CN','T2','T3','T4','T5','T6','T7'],cls='',wd='';
+ if(o.expectedDate){var t=new Date();t.setHours(0,0,0,0);var e=new Date(o.expectedDate+'T00:00:00'),d=Math.round((e-t)/864e5);wd=W[e.getDay()]+' ';if(isOpen(o)){if(d<0)cls=' l';else if(d<=1)cls=' t'}}
+ return'<span class="ao-dd ao-dd-o">📅 Đặt <b>'+vd(o.orderDate)+'</b></span>'+(sep||'')+'<span class="ao-dd ao-dd-g'+cls+'">🚚 Giao <b>'+wd+vd(o.expectedDate)+'</b></span>'}
 function dleft(o){if(!o.expectedDate)return'';var t=new Date();t.setHours(0,0,0,0);var e=new Date(o.expectedDate+'T00:00:00');var d=Math.round((e-t)/864e5);return d<0?'<b class="ao-dl l">Quá '+(-d)+' ngày</b>':d===0?'<b class="ao-dl t">Hôm nay</b>':'<b class="ao-dl">Còn '+d+' ngày</b>'}
 function qb(o,op){var n=o.status==='pending'?(op?['⚡ Giao đủ & Lưu','go']:['📋 Chi tiết đơn','view']):(o.status==='delivered'&&!o.invoiced)?['📝 Đổi date / Chốt phiếu','view']:null;
  if(!n)return o.invoiced?'<span class="ao-pill s-delivered">🧾 Đã chốt</span>':'';
@@ -37921,7 +37927,7 @@ function odRender(q){
  var list=orders.filter(function(o){return m(o,filter)&&(!q||(o.customerName+' '+o.code+' '+(o.items||[]).map(function(x){return x.name}).join(' ')).toLowerCase().indexOf(q)>=0)});
  list.sort(function(a,b){return(isOpen(b)-isOpen(a))||(isOpen(a)?(a.expectedDate||'').localeCompare(b.expectedDate||''):(b.orderDate||'').localeCompare(a.orderDate||''))});
  $('ao-list').innerHTML=list.length?list.map(function(o){var st=ST[o.status]||ST.pending;
-  return'<div class="ao-card has'+(isLate(o)?' islate':'')+'" data-id="'+o.id+'" onclick="aoView(\''+o.id+'\')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb"><div class="ao-r1"><b>'+esc(o.customerName)+'</b><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div><div class="ao-items">'+(o.items||[]).map(function(x){return esc(x.name)+' <b>('+x.qty+')</b>'}).join(', ')+'</div><div class="ao-sub">'+esc(o.code)+' · 📅 '+vd(o.orderDate)+' · 🚚 '+vd(o.expectedDate)+late(o)+'</div><div class="ao-r3"><span>'+qb(o)+'</span><span class="ao-price">'+money(o.total)+'</span></div></div></div>'}).join(''):'<div class="ao-sub">Không có đơn nào.</div>';
+  return'<div class="ao-card has'+(isLate(o)?' islate':'')+'" data-id="'+o.id+'" onclick="aoView(\''+o.id+'\')"><div class="ao-ic">'+STORE+'</div><div class="ao-cb"><div class="ao-r1"><b>'+esc(o.customerName)+'</b><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div><div class="ao-items">'+(o.items||[]).map(function(x){return esc(x.name)+' <b>('+x.qty+')</b>'}).join(', ')+'</div><div class="ao-sub">'+esc(o.code)+' · '+dts(o)+late(o)+'</div><div class="ao-r3"><span>'+qb(o)+'</span><span class="ao-price">'+money(o.total)+'</span></div></div></div>'}).join(''):'<div class="ao-sub">Không có đơn nào.</div>';
 }
 var chD=7,WD=['CN','T2','T3','T4','T5','T6','T7'];
 var ymd=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -37952,7 +37958,7 @@ function agentView(){
  '<div class="ao-sub">'+g.open.length+' đơn đang chờ/giao'+(g.open.length?' · '+money(g.sum):'')+' · '+os.length+' đơn tổng'+(function(){var c=agents.filter(function(c){return c.id===g.id||c.name===g.name})[0]||{},d=Number(c.debt)||0;return d>0?' · <b style="color:#b91c1c">Công nợ '+money(d)+'</b>':''})()+'</div>'+
  '<div class="ao-acts"><button class="ao-btn" onclick="aoNew(\''+(g.id||'')+'\')">＋ Tạo đơn cho đại lý này</button>'+(os.length?'<button class="ao-btn g" onclick="aoDup(\''+os[0].id+'\')">↻ Đặt lại đơn gần nhất</button>':'')+(g.phone?'<a class="ao-btn g" href="tel:'+esc(g.phone)+'" style="text-decoration:none">📞 Gọi</a><a class="ao-btn g" target="_blank" rel="noopener" href="https://zalo.me/'+String(g.phone).replace(/\D/g,'')+'" style="text-decoration:none">💬 Zalo</a>':'')+(g.address?'<a class="ao-btn g" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.address)+'" style="text-decoration:none">📍 Chỉ đường</a>':'')+'</div>'+'<div class="ao-tiles">'+['pending','delivered'].map(function(k){return'<button class="ao-tile s-'+ST[k][1]+(agF===k?' on':'')+'" onclick="aoAgF(\''+k+'\')"><b>'+(cnt[k]||0)+'</b><span>'+ICO[k]+' '+ST[k][0]+'</span><small>'+money(sm[k]||0)+'</small></button>'}).join('')+'</div>'+
  (shown.length?shown.map(function(o){var st=ST[o.status]||ST.pending,r=(o.returns||[]).reduce(function(s,x){return s+x.qty},0);
-  return'<div class="ao-ag" onclick="aoView(\''+o.id+'\')"><div class="ao-cb"><div class="ao-r1"><b>'+esc(o.code)+'</b><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div><div class="ao-items">'+(o.items||[]).map(function(x){return esc(x.name)+' <b>('+x.qty+')</b>'}).join(', ')+'</div><div class="ao-sub">📅 '+vd(o.orderDate)+' · 🚚 '+vd(o.expectedDate)+late(o)+'</div><div class="ao-r3"><span class="ao-ret">'+(r?'↩ Đã trả/đổi '+r+' SP':'')+'</span><span class="ao-price">'+money(o.total)+'</span></div><div class="ao-qrow"><button class="ao-qb q-det" onclick="event.stopPropagation();aoView(\''+o.id+'\')">📋 Chi tiết</button>'+qb(o,1)+'</div></div></div>'}).join(''):'<div class="ao-sub">Đại lý này chưa có đơn nào.</div>'),'agent');
+  return'<div class="ao-ag" onclick="aoView(\''+o.id+'\')"><div class="ao-cb"><div class="ao-r1"><b>'+esc(o.code)+'</b><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div><div class="ao-items">'+(o.items||[]).map(function(x){return esc(x.name)+' <b>('+x.qty+')</b>'}).join(', ')+'</div><div class="ao-sub">'+dts(o)+late(o)+'</div><div class="ao-r3"><span class="ao-ret">'+(r?'↩ Đã trả/đổi '+r+' SP':'')+'</span><span class="ao-price">'+money(o.total)+'</span></div><div class="ao-qrow"><button class="ao-qb q-det" onclick="event.stopPropagation();aoView(\''+o.id+'\')">📋 Chi tiết</button>'+qb(o,1)+'</div></div></div>'}).join(''):'<div class="ao-sub">Đại lý này chưa có đơn nào.</div>'),'agent');
 }
 var sortIt=function(it){return(it||[]).slice().sort(function(a,b){return gi(a.name)-gi(b.name)||cmpP(a.name,b.name)})};
 window.aoCopy=function(id){var o=get(id);if(!o)return;
@@ -38016,7 +38022,7 @@ function form(o){
  lines=((o&&o.items)||[]).map(function(x){return Object.assign({},x)});sortLines();
  show('<div class="ao-h"><b style="font-size:17px">'+(o?'✏️ Sửa đơn '+esc(o.code):'🧾 Tạo đơn mới')+'</b><button class="ao-btn g s" onclick="aoClose()">✕</button></div>'+
  '<div class="ao-fgrid">'+
- (locked?'':'<div class="ao-fleft" id="ao-fl"><div class="ao-lb">📦 Danh sách sản phẩm (bấm để thêm)</div><input id="ao-pq" class="ao-in" placeholder="🔍 Tìm sản phẩm..." oninput="aoPkList()" onkeydown="aoKey(event)"><div class="ao-pklist" id="ao-pkl"></div></div>')+
+ (locked?'':'<div class="ao-fleft" id="ao-fl"><div class="ao-lb ao-pkh">📦 Danh sách sản phẩm (bấm để thêm)<button type="button" class="ao-btn s ao-pkdone" onclick="aoPk()">Xong</button></div><input id="ao-pq" class="ao-in" placeholder="🔍 Tìm sản phẩm..." oninput="aoPkList()" onkeydown="aoKey(event)"><div class="ao-pklist" id="ao-pkl"></div></div>')+
  '<div class="ao-fright"><div id="ao-ag"></div><div id="ao-hot"></div>'+
  '<div class="ao-2"><div><div class="ao-lb">Ngày đặt</div><input id="ao-d1" type="date" class="ao-in" value="'+(o?o.orderDate:today())+'"></div><div><div class="ao-lb">Giao dự kiến</div><input id="ao-d2" type="date" class="ao-in" value="'+(o?o.expectedDate:tmr())+'"></div></div>'+
  '<div class="ao-qd"><span class="ao-sub">Giao sau:</span>'+[0,1,3,7].map(function(n){return'<button class="ao-chip" onclick="aoD2('+n+')">'+(n?'+'+n+' ngày':'Hôm nay')+'</button>'}).join('')+'</div>'+
@@ -38048,15 +38054,25 @@ window.aoPkList=function(){var qi=$('ao-pq'),pl=$('ao-pkl');if(!qi||!pl)return;v
 window.aoKey=function(e){if(e.key==='Enter'){var f=document.querySelector('#ao-pkl .ao-pi');if(f)aoAdd(f)}};
 window.aoSub=function(el){var n=el.closest('.ao-pi').getAttribute('data-n'),l=lines.filter(function(x){return x.name===n})[0];if(!l)return;l.qty=Math.round(((Number(l.qty)||1)-1)*1000)/1000;if(l.qty<=0)lines=lines.filter(function(x){return x!==l});renderLines();aoPkList()};
 function mineOf(){return selAgent&&selAgent.id?orders.filter(function(o){return o.customerId===selAgent.id&&o.status!=='cancelled'}).sort(function(a,b){return(b.orderDate||'').localeCompare(a.orderDate||'')||(b.code||'').localeCompare(a.code||'')}):[]}
+function qkSort(a,b){return gi(a)-gi(b)||cmpP(a,b)}
+function qkRow(n){var l=lines.filter(function(x){return x.name===n})[0],p=prods().filter(function(x){return x.name===n})[0],q=l?Number(l.qty):0,pr=l?Number(l.price):(Number(p&&(p.wholesale||p.retail))||0);
+ return'<div class="ao-qr'+(q>0?' on':'')+'" data-n="'+esc(n)+'"><b class="ao-qnb">'+esc(n)+'</b><span class="ao-qu">'+esc((l&&l.unit)||(p&&p.unit)||'')+'</span><div class="ao-stp"><button type="button" onclick="aoQk(this,-1)">−</button><input class="ao-in ao-qi" type="number" min="0" step="any" inputmode="decimal" value="'+(q||'')+'" placeholder="0" oninput="aoQkSet(this)"><button type="button" onclick="aoQk(this,1)">+</button></div><input class="ao-qp" type="text" inputmode="numeric" value="'+aoFmt(pr)+'" onfocus="aoPf(this)" onblur="aoPb(this)" oninput="aoQkPr(this)"></div>'}
+function qkNames(){var q=(window.__qkQ||'').toLowerCase().trim(),all=prods().filter(function(p){return p.name});
+ if(q)return all.filter(function(p){return p.name.toLowerCase().indexOf(q)>=0}).map(function(p){return p.name}).sort(qkSort).slice(0,60);
+ if(window.__qkAll)return all.map(function(p){return p.name}).sort(qkSort);
+ var f={};mineOf().forEach(function(o){(o.items||[]).forEach(function(x){f[x.name]=(f[x.name]||0)+1})});
+ var names=Object.keys(f).sort(function(a,b){return f[b]-f[a]||qkSort(a,b)}).slice(0,12);lines.forEach(function(l){if(names.indexOf(l.name)<0)names.push(l.name)});
+ return names.sort(qkSort)}
+function qkRender(){var l=$('ao-qkl');if(!l)return;var ns=qkNames();l.innerHTML=ns.map(qkRow).join('')||'<div class="ao-sub">'+(window.__qkQ?'Không tìm thấy sản phẩm.':'Chưa có đơn cũ. Bấm "Xem tất cả sản phẩm" hoặc gõ tìm.')+'</div>';
+ var b=$('ao-qkb');if(b){b.style.display=(window.__qkQ||'').trim()?'none':'';b.textContent=window.__qkAll?'▲ Thu gọn':'▼ Xem tất cả sản phẩm ('+prods().filter(function(p){return p.name}).length+')'}}
+window.aoQkQ=function(el){window.__qkQ=el.value;qkRender()};
+window.aoQkAll=function(){window.__qkAll=!window.__qkAll;qkRender()};
 window.aoHot=function(){var h=$('ao-hot');if(!h)return;if(locked||!selAgent){h.innerHTML='';return}
  var mine=mineOf(),f={};mine.forEach(function(o){(o.items||[]).forEach(function(x){f[x.name]=(f[x.name]||0)+1})});
- var rank=function(a,b){return f[b]-f[a]||gi(a)-gi(b)||cmpP(a,b)},top=Object.keys(f).sort(rank).slice(0,8);
+ var top=Object.keys(f).sort(function(a,b){return f[b]-f[a]||qkSort(a,b)}).slice(0,8);
  var old=mine.length?'<div class="ao-hotbox"><div class="ao-lb">⚡ Đặt nhanh cho đại lý này</div><button class="ao-btn g s" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button><div class="ao-hotc"><span class="ao-sub">Hay đặt:</span>'+top.map(function(n){return'<button class="ao-chip" data-n="'+esc(n)+'" onclick="aoAdd(this)">＋ '+esc(n)+' <small>×'+f[n]+'</small></button>'}).join('')+'</div></div>':'';
- var names=Object.keys(f).sort(rank).slice(0,12);lines.forEach(function(l){if(names.indexOf(l.name)<0)names.push(l.name)});
- names.sort(function(a,b){return gi(a)-gi(b)||cmpP(a,b)});
- var rows=names.map(function(n){var l=lines.filter(function(x){return x.name===n})[0],p=prods().filter(function(x){return x.name===n})[0],q=l?Number(l.qty):0,pr=l?Number(l.price):(Number(p&&(p.wholesale||p.retail))||0);
-  return'<div class="ao-qr'+(q>0?' on':'')+'" data-n="'+esc(n)+'"><div class="ao-qn"><b>'+esc(n)+'</b><span class="ao-qs">Sỉ <input class="ao-qp" type="text" inputmode="numeric" value="'+aoFmt(pr)+'" onfocus="aoPf(this)" onblur="aoPb(this)" oninput="aoQkPr(this)"></span></div><div class="ao-stp"><button type="button" onclick="aoQk(this,-1)">−</button><input class="ao-in ao-qi" type="number" min="0" step="any" inputmode="decimal" value="'+(q||'')+'" placeholder="0" oninput="aoQkSet(this)"><button type="button" onclick="aoQk(this,1)">+</button></div></div>'}).join('');
- h.innerHTML=old+'<div class="ao-qk"><div class="ao-lb">'+esc(selAgent.name)+' hay lấy</div>'+(mine.length?'<button class="ao-btn g s ao-qlast" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button>':'')+(rows||'<div class="ao-sub">Chưa có đơn cũ. Bấm ＋ Thêm sản phẩm bên dưới.</div>')+'</div>'};
+ h.innerHTML=old+'<div class="ao-qk">'+(mine.length?'<button class="ao-btn g s ao-qlast" onclick="aoLast()">📋 Lấy đơn gần nhất ('+esc(mine[0].code)+')</button>':'')+'<input id="ao-qs" class="ao-in" placeholder="🔍 Tìm sản phẩm..." value="'+esc(window.__qkQ||'')+'" oninput="aoQkQ(this)"><div class="ao-lb">'+((window.__qkQ||'').trim()?'Kết quả tìm':(window.__qkAll?'Tất cả sản phẩm':esc(selAgent.name)+' hay lấy'))+'</div><div id="ao-qkl"></div><button type="button" id="ao-qkb" class="ao-btn s" onclick="aoQkAll()"></button></div>';
+ qkRender()};
 function qkLine(n){return lines.filter(function(x){return x.name===n})[0]}
 function qkApply(r,q){var n=r.getAttribute('data-n'),l=qkLine(n),pr=Number(String(r.querySelector('.ao-qp').value).replace(/\D/g,''))||0;
  if(q<=0){if(l)lines=lines.filter(function(x){return x!==l})}else if(l)l.qty=q;else{lines.push({name:n,qty:q,price:pr});sortLines()}
@@ -38216,7 +38232,7 @@ window.aoView=function(id){
  var st=ST[o.status]||ST.pending,rt=o.returns||[],inv=!!o.invoiced,stp=o.status;
  var opts=(o.items||[]).some(function(x){return cap(x)-retQty(o,x.name)>0});
  var hv=(o.history||[]).filter(function(h){return /^(Đã giao - |Tạo phiếu bán|Phiếu bán hàng|Trạng thái: .*→ Đã giao)/.test(h.act||'')});
- var h='<div class="ao-h"><div><span class="ao-code">'+esc(o.code)+'</span> <b style="font-size:17px">'+esc(o.customerName)+'</b><div class="ao-sub">'+(o.address?'📍 '+esc(o.address)+' · ':'')+(o.phone?'<a href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a> · ':'')+'📅 '+vd(o.orderDate)+' → 🚚 '+vd(o.expectedDate)+late(o)+'</div></div><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div>'+
+ var h='<div class="ao-h"><div><span class="ao-code">'+esc(o.code)+'</span> <b style="font-size:17px">'+esc(o.customerName)+'</b><div class="ao-sub">'+(o.address?'📍 '+esc(o.address)+' · ':'')+(o.phone?'<a href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a> · ':'')+dts(o,' → ')+late(o)+'</div></div><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div>'+
  (stp==='delivered'&&!inv?doneHtml(o):'')+tlHtml(o)+'<div class="ao-sub">'+(stp==='delivered'&&o.deliveredDate?'✅ Giao ngày '+vd(o.deliveredDate)+(inv?' · 🧾 đã lập phiếu bán':'')+' · ':'')+(stp==='cancelled'?'Đơn đã huỷ':(stp==='delivered'&&!inv?'<a href="#" class="ao-cx" onclick="aoSt(\''+id+'\',\'pending\');return false">Mở lại (về Chờ giao)</a> · ':''))+'</div>'+
  (!inv&&stp==='pending'?'<div class="ao-tools"><button class="ao-chip" onclick="aoFull()">✓ Giao đủ tất cả</button><button class="ao-chip" onclick="aoFullSave(\''+id+'\')">⚡ Giao đủ &amp; Lưu</button><span class="ao-sub">Nhập SL khách lấy thực tế, SL đổi/trả (nếu có) rồi bấm Lưu - đơn tự chuyển sang Đã giao.</span></div>':'')+
  '<div class="ao-twrap"><table class="ao-gt"><tr><th>Tên SP</th><th>ĐVT</th><th class="c">SL đặt</th><th>SL giao thực tế</th><th>Đơn giá</th><th class="r">Thành tiền</th><th><div class="ao-xh"><span>SL đổi/trả</span><span>Ghi chú</span></div></th></tr>'+drv.map(function(x,i){return tbRow(o,x,i,inv,stp)}).join('')+'</table></div>'+
@@ -38347,7 +38363,7 @@ if(typeof _save==='function')window.saveAndPrint=async function(){
  return r;
 };
 window.aoDelRet=function(id,rid){if(!confirm((get(id)||{}).invoiced?'Chỉ xoá dòng ghi nhận trong đơn (không hoàn tác hoá đơn Bán hàng). Tiếp tục?':'Xoá dòng này khỏi đơn?'))return;window.__aoHist=hist('Xoá 1 dòng trả/đổi hàng');tx(id,function(d){return(d.returns||[]).filter(function(r){return r.id!==rid})}).then(function(){toast('Đã xoá lần trả')}).catch(function(e){toast(e.message,'error')})};
-var _pa=window.aoPickAgent;window.aoPickAgent=function(id){_pa(id);aoHot()};
+var _pa=window.aoPickAgent;window.aoPickAgent=function(id){window.__qkQ='';window.__qkAll=false;_pa(id);aoHot()};
 var _ar=window.aoRender;window.aoRender=function(){_ar.apply(this,arguments);try{markAct()}catch(e){}
  if(window.innerWidth>=1100&&!window.__aoAuto&&orders.length&&$('ao-modal')&&$('ao-modal').classList.contains('hidden')){window.__aoAuto=1;var ix=-1;gl.forEach(function(g,k){if(ix<0&&g.open&&g.open.length)ix=k});if(ix>=0)aoAg(ix)}};
 build();
@@ -38895,7 +38911,7 @@ html.dark .ao-sheet button.dng{color:#fca5a5}
 
 <style id="ao-v100-mobile">
 /* ===== V100: điện thoại - dòng sản phẩm gọn (Sỉ/Lẻ + giá dưới tên, chip đổi date, vuốt trái) + danh sách đại lý gọn ===== */
-.ao-ptb,.ao-ca,.ao-swp,.ao-cp,.ao-xb,.ao-xq3,.ao-qk{display:none}
+.ao-ptb,.ao-ca,.ao-swp,.ao-cp,.ao-xb,.ao-xq3,.ao-qk,.ao-pkdone{display:none}
 .ao-gt td.ao-swp{display:none!important}
 .ao-xc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 11px;border-radius:999px;font-size:12.5px;font-weight:700;background:#fef3c7;color:#b45309;white-space:nowrap;max-width:100%;cursor:pointer}
 .ao-xc[data-c="expired"],.ao-xc[data-c="ret_bad"]{background:#fee2e2;color:#b91c1c}
@@ -38905,6 +38921,33 @@ html.dark .ao-sheet button.dng{color:#fca5a5}
 html.dark .ao-xc{background:rgba(245,158,11,.22);color:#fbbf24}
 html.dark .ao-xc[data-c="expired"],html.dark .ao-xc[data-c="ret_bad"]{background:rgba(239,68,68,.22);color:#fca5a5}
 html.dark .ao-xc[data-c="ret_ok"]{background:rgba(244,63,94,.22);color:#fda4af}
+/* V118: nhóm rõ Chờ giao / Đã giao / Chưa có đơn */
+#ao-list .ao-sec{display:flex!important;align-items:center;gap:8px;border-radius:12px;padding:7px 12px!important;margin:10px 0 6px!important;font-size:14px;font-weight:800}
+#ao-list .ao-sec span:not(.ao-sn){min-width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;padding:0 6px;background:#fff;color:inherit}
+#ao-list .ao-sec em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700}
+#ao-list .ao-sec-wait{background:#fef3c7!important;color:#b45309!important;border-left:5px solid #f59e0b}
+#ao-list .ao-sec-done{background:#dcfce7!important;color:#15803d!important;border-left:5px solid #22c55e}
+#ao-list .ao-sec-tog{cursor:pointer;user-select:none}
+#ao-list .ao-sec-no{background:#f1f5f9!important;color:#475569!important;border-left:5px solid #94a3b8}
+html.dark #ao-list .ao-sec-wait{background:rgba(245,158,11,.2)!important;color:#fbbf24!important}
+html.dark #ao-list .ao-sec-done{background:rgba(34,197,94,.2)!important;color:#4ade80!important}
+html.dark #ao-list .ao-sec-no{background:rgba(148,163,184,.18)!important;color:#cbd5e1!important}
+/* V120: ngày đặt nhỏ, ngày giao nổi bật */
+.ao-dt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.ao-dd{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ao-dd b{font-weight:700}
+.ao-dd-o{color:#64748b;font-size:12px}
+.ao-dd-g{background:#dbeafe;color:#1d4ed8;border-radius:8px;padding:2px 9px;font-weight:800;font-size:13px;margin-left:4px}
+.ao-dd-g b{font-weight:800}
+.ao-dd-g.t{background:#ffedd5;color:#c2410c}
+.ao-dd-g.l{background:#fee2e2;color:#b91c1c}
+html.dark .ao-dd-g{background:rgba(59,130,246,.25);color:#93c5fd}
+html.dark .ao-dd-g.t{background:rgba(249,115,22,.25);color:#fdba74}
+html.dark .ao-dd-g.l{background:rgba(239,68,68,.25);color:#fca5a5}
+html.dark .ao-dd-o{color:#94a3b8}
+#home-agenda-body .ha-oi{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:3px}
+#home-agenda-body .ha-o{opacity:.85;font-size:11.5px}
+#home-agenda-body .ha-g{display:inline-block!important;background:#fde047!important;color:#1f2937!important;-webkit-text-fill-color:#1f2937!important;font-weight:800!important;font-size:12.5px;padding:1px 10px;border-radius:999px;opacity:1!important;text-shadow:none!important;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 @media (max-width:768px){
  /* --- dòng sản phẩm --- */
  #ao-box .ao-gt tr:not(:first-child){position:relative;overflow:hidden;touch-action:pan-y}
@@ -39041,6 +39084,32 @@ html.dark .ao-xc[data-c="ret_ok"]{background:rgba(244,63,94,.22);color:#fda4af}
  #ao-box #ao-agl .ao-ag .ao-sub{display:block;font-size:11.5px;margin-top:1px}
  #ao-box #ao-agl,#ao-box .ao-aglist{display:block!important}
  #ao-box .ao-fright>*,#ao-box .ao-qk>*{flex-shrink:0!important}
+ /* V115: 1 hàng tên | ĐVT | SL | đơn giá; danh sách thêm sản phẩm thành khung nổi phía dưới */
+ #ao-box .ao-qr{display:flex!important;align-items:center;gap:6px;padding:5px 0;min-height:40px}
+ #ao-box .ao-qnb{flex:1;min-width:0;font-size:13px;line-height:1.15;font-weight:700}
+ #ao-box .ao-qr.on .ao-qnb{color:#1d4ed8}
+ #ao-box .ao-qu{flex:none;width:34px;font-size:11.5px;color:#64748b;text-align:center}
+ #ao-box .ao-qr .ao-stp{flex:none;display:flex;align-items:center;height:28px}
+ #ao-box .ao-qr .ao-stp button{width:24px!important;height:28px!important;padding:0!important;font-size:16px!important}
+ #ao-box .ao-qr .ao-qi{width:36px!important;height:28px!important;font-size:14px!important;padding:0!important;text-align:center}
+ #ao-box .ao-qr .ao-qp{flex:none;width:64px!important;height:28px!important;text-align:right;font-size:12.5px!important;font-weight:700;border:0!important;background:transparent!important;padding:0 2px!important;box-shadow:none!important}
+ #ao-box .ao-fleft.open{position:fixed!important;left:8px;right:8px;bottom:8px;top:auto;z-index:60;max-height:62vh;overflow:auto;background:#fff!important;box-shadow:0 -6px 24px rgba(15,23,42,.28);border-radius:16px}
+ html.dark #ao-box .ao-fleft.open{background:#0f172a!important}
+ #ao-box .ao-fleft .ao-pklist{max-height:38vh!important}
+ #ao-box .ao-pkh{display:flex;align-items:center;justify-content:space-between}
+ #ao-box .ao-pkdone{display:inline-flex!important}
+ #ao-box #ao-ag .ao-ag.on>:first-child:not(.ao-cb){display:none!important}
+ /* V117: bỏ khung nổi; tìm / xem tất cả sản phẩm ngay trong danh sách, thứ tự: đại lý > ngày > sản phẩm */
+ #ao-box .ao-fleft,#ao-box .ao-fleft.open,#ao-box .ao-addm{display:none!important}
+ #ao-box .ao-fright>*{order:5}
+ #ao-box #ao-ag{order:1}
+ #ao-box .ao-fright>.ao-2{order:2}
+ #ao-box .ao-fright>.ao-qd{order:3}
+ #ao-box .ao-fright>#ao-hot{order:4}
+ #ao-box .ao-fright>.ao-sbar{order:9}
+ #ao-box .ao-qk #ao-qs{height:36px!important;font-size:14px!important;margin:4px 0}
+ #ao-box #ao-qkb{width:100%;margin-top:6px;justify-content:center}
+ #ao-box #ao-qkl{max-height:none}
  #ao-list .ao-card.has .ao-cb>*:not(.ao-cp){display:none!important}
  #ao-list .ao-card.has .ao-cp{display:flex!important;align-items:center;gap:8px;width:100%}
  #ao-list .ao-card.has{background:#fff!important;border:1px solid #e2e8f0!important;box-shadow:none!important}
