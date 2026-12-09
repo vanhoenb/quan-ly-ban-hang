@@ -37969,8 +37969,97 @@ window.aoCopy=function(id){var o=get(id);if(!o)return;
  var t='ĐƠN HÀNG '+o.code+'\nĐại lý: '+o.customerName+'\nNgày đặt: '+vd(o.orderDate)+' - Giao dự kiến: '+vd(o.expectedDate)+'\n';
  sortIt(o.items).forEach(function(x){t+='- '+x.name+': '+qEff(x)+' x '+money(x.price)+' = '+money(lineSum(x))+'\n'});t+='TỔNG: '+money(total(o.items));
  if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('Đã copy, dán vào Zalo')})};
+window.aoSlipHtml=function(o,ship,share){
+ var unitOf=function(x){var p=prods().filter(function(n){return n.name===x.name})[0]||{};return x.unit||p.unit||'Cái'};
+ var items=sortIt(o.items),NB='\u00A0';
+ var css='@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+ +'.head{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px;padding-bottom:6px;border-bottom:2px solid #111}.org{font-size:10.5px;line-height:1.35}.org b{display:block;font-size:11.5px;text-transform:uppercase}.ttl{text-align:center}.ttl h1{margin:0;font-size:20px;letter-spacing:.06em}.ttl div{font-size:11px;color:#666;margin-top:2px}.code{text-align:right;font-size:11px;line-height:1.4}.code b{font-size:14px}'
+ +'.info{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border:1px solid #555}.info>div{padding:5px 10px;font-size:12px;line-height:1.4}.info>div+div{border-left:1px solid #555}.lb{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#666;font-weight:700}.big{font-size:14px;font-weight:700}.r2{display:flex;justify-content:space-between;gap:10px}'
+ +'table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}th,td{border:1px solid #555;padding:3px 5px;font-size:12px;vertical-align:middle;word-wrap:break-word}th{background:#f1f3f2;font-size:11px;text-transform:uppercase}.c{text-align:center}.r{text-align:right;padding-right:9px}.l{text-align:left;padding-left:9px}.sp{font-weight:600}tr.it td{height:24px}tr.tot td{background:#f1f3f2;font-weight:700;font-size:13px}'
+ +'tr.grp td{padding:3px 9px;text-align:left;background:#f8fafc;border-top:2px solid #cbd5e1;border-bottom:1px solid #e2e8f0;color:#334155;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}'
+ +'tr.sec td{padding:4px 9px;text-align:left;background:#e8f1ec;border-top:2px solid #555;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}tr.sec.sw td{background:#fff7e6;font-style:italic}tr.sub td{background:#f1f3f2;font-weight:700;font-size:12.5px}'
+ +(share?'body{padding:16px;background:#fff}':'')
+ +'.foot{display:grid;grid-template-columns:'+(o.note?'1fr 1fr':'1fr')+';gap:10px;margin-top:8px}.box{border:1px solid #555;padding:5px 10px;font-size:12px;line-height:1.4}.date{text-align:right;font-size:11.5px;font-style:italic;margin-top:8px}'
+ +'.sign{margin-top:4px;padding-top:4px;display:grid;gap:10px;text-align:center;font-size:12px;grid-template-columns:repeat('+(ship?3:2)+',1fr)}.sign b{display:block;font-size:12.5px}.sign i{display:block;font-size:10px;color:#666;margin-top:2px}.sign .g{height:48px}';
+ var cols=ship?7:6,rows='',last=null,n=0;
+ var rowOf=function(x,q,price,sum,note,money0){
+  n++;
+  return ship?'<tr class="it"><td class="c">'+n+'</td><td class="l sp">'+esc(x.name)+'</td><td class="c">'+esc(unitOf(x))+'</td><td class="c"><b>'+q+'</b></td><td class="r">'+price+'</td><td class="r">'+sum+'</td><td class="l">'+esc(note||'')+'</td></tr>'
+   :'<tr class="it"><td class="c">'+n+'</td><td class="l sp">'+esc(x.name)+'</td><td class="c">'+esc(unitOf(x))+'</td><td class="c"><b>'+q+'</b></td><td class="r">'+price+'</td><td class="r">'+sum+'</td></tr>';
+ };
+ var swOf=function(x){return xsOf(x).filter(function(e){return!RET(e.c)})};
+ var swQ=function(x){return swOf(x).reduce(function(a,e){return a+(Number(e.q)||0)},0)};
+ var newItems=ship?items.filter(function(x){return(qEff(x)||0)>0}):items;
+ if(ship)rows+='<tr class="sec"><td colspan="'+cols+'">Giao mới</td></tr>';
+ newItems.forEach(function(x){
+  var g=grp(x.name);
+  if(g!==last){rows+='<tr class="grp"><td colspan="'+cols+'">'+esc(g)+'</td></tr>';last=g}
+  rows+=rowOf(x,qEff(x),money(x.price),money(lineSum(x)),'');
+ });
+ var tot=newItems.reduce(function(a,x){return a+lineSum(x)},0);
+ if(ship){
+  rows+='<tr class="sub"><td colspan="5" class="r">TỔNG TIỀN GIAO MỚI</td><td class="r">'+money(tot)+'</td><td></td></tr>';
+  var swItems=items.filter(function(x){return swQ(x)>0});
+  if(swItems.length){
+   rows+='<tr class="sec sw"><td colspan="'+cols+'">🔄 Đổi date – không tính tiền</td></tr>';
+   swItems.forEach(function(x){rows+=rowOf(x,swQ(x),'0','0',swOf(x).map(function(e){return e.n}).filter(Boolean).join('; '))});
+  }else if(!share){
+   rows+='<tr class="sec sw"><td colspan="'+cols+'">🔄 Đổi date – không tính tiền</td></tr>';
+   for(var k=0;k<2;k++)rows+='<tr class="it"><td class="c">'+(++n)+'</td><td></td><td></td><td></td><td class="r">0</td><td class="r">0</td><td></td></tr>';
+  }
+ }
+ var th=ship?'<th class="c">STT</th><th class="l">Sản phẩm</th><th class="c">ĐVT</th><th class="c">SL giao</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="l">Ghi chú</th>'
+  :'<th class="c">STT</th><th class="l">Sản phẩm</th><th class="c">ĐVT</th><th class="c">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th>';
+ var cg=ship?'<col style="width:5%"><col style="width:28%"><col style="width:8%"><col style="width:9%"><col style="width:14%"><col style="width:16%"><col style="width:20%">'
+  :'<col style="width:7%"><col style="width:37%"><col style="width:9%"><col style="width:10%"><col style="width:17%"><col style="width:20%">';
+ var tr=ship?'':'<tr class="tot"><td colspan="5" class="r">TỔNG CỘNG</td><td class="r">'+money(tot)+'</td></tr>';
+ var words=typeof docSo==='function'?docSo(Number(tot)):'';
+ var d=(o.orderDate||'').split('-'),dateLine=ship?'Ninh Bình, ngày ..... tháng ..... năm '+(d[0]||'.....'):'Ninh Bình, ngày '+(d[2]||'..')+' tháng '+(d[1]||'..')+' năm '+(d[0]||'....');
+ var sg=ship?'<div><b>Người lập phiếu</b><i>(Ký, ghi rõ họ tên)</i><div class="g"></div></div><div><b>Người giao hàng</b><i>(Ký, ghi rõ họ tên)</i><div class="g"></div></div><div><b>Người nhận hàng</b><i>(Ký, ghi rõ họ tên)</i><div class="g"></div></div>'
+  :'<div><b>Người lập phiếu</b><i>(Ký, ghi rõ họ tên)</i><div class="g"></div></div><div><b>Đại lý xác nhận</b><i>(Ký, ghi rõ họ tên)</i><div class="g"></div></div>';
+ return '<!doctype html><html><head><meta charset="utf-8"><title>'+(ship?'Phiếu giao ':'')+esc(o.code)+'</title><style>'+css+'</style></head><body>'
+ +'<div class="head"><div class="org"><b>HTX Thanh Nguyễn</b>Sản xuất &amp; kinh doanh nông sản<br>Ninh Bình</div><div class="ttl"><h1>'+(ship?'PHIẾU GIAO HÀNG':'PHIẾU ĐƠN HÀNG')+'</h1><div>'+(ship?'Kèm theo đơn hàng':'Liên 1 – Lưu cửa hàng')+'</div></div><div class="code">Mã đơn: <b>'+esc(o.code)+'</b></div></div>'
+ +'<div class="info"><div><div class="lb">'+(ship?'Giao đến':'Đại lý đặt hàng')+'</div><div class="big">'+esc(o.customerName)+'</div><div>'+(esc(o.address)||NB)+'</div><div>SĐT: '+esc(o.phone||'')+'</div></div>'
+ +'<div><div class="lb">'+(ship?'Thông tin giao':'Thông tin đơn')+'</div><div class="r2"><span>Ngày đặt:</span><b>'+vd(o.orderDate)+'</b></div><div class="r2"><span>Giao dự kiến:</span><b>'+vd(o.expectedDate)+'</b></div><div class="r2"><span>Số mặt hàng:</span><b>'+items.length+'</b></div></div></div>'
+ +'<table><colgroup>'+cg+'</colgroup><thead><tr>'+th+'</tr></thead><tbody>'+rows+tr+'</tbody></table>'
+ +'<div class="foot">'+(o.note?'<div class="box"><div class="lb">Ghi chú đơn</div>'+esc(o.note)+'</div>':'')+'<div class="box"><div class="lb">Bằng chữ</div>'+esc(words)+'</div></div>'
+ +'<div class="date">'+dateLine+'</div><div class="sign">'+sg+'</div></body></html>';
+};
+window.aoShareSlip=function(id,ship){var o=get(id);if(!o)return;
+ if(typeof html2canvas==='undefined'){toast('Chưa tải được công cụ chụp ảnh (html2canvas), kiểm tra mạng rồi thử lại','warning');return}
+ toast('Đang tạo ảnh phiếu...');
+ var f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:-9999px;top:0;width:800px;height:1200px;border:0;background:#fff';
+ document.body.appendChild(f);
+ var d=f.contentWindow.document;d.open();d.write(aoSlipHtml(o,ship,true));d.close();
+ var clean=function(){if(f.parentNode)f.parentNode.removeChild(f)};
+ setTimeout(function(){
+  var h=Math.max(d.body.scrollHeight,200);f.style.height=h+'px';
+  html2canvas(d.body,{scale:2,backgroundColor:'#ffffff',useCORS:true,width:800,windowWidth:800}).then(function(cv){
+   cv.toBlob(function(blob){
+    clean();
+    if(!blob){toast('Không tạo được ảnh phiếu','warning');return}
+    var safe=function(t){return String(t||'').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim()};
+    var name=(ship?'Phiếu giao - ':'Phiếu đơn hàng - ')+safe(o.customerName)+' - '+safe(o.code)+'.png';
+    var file=new File([blob],name,{type:'image/png'});
+    var mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    var fallback=function(){
+     var done=function(copied){
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+      toast(copied?'Đã sao chép ảnh phiếu, mở Zalo bấm Ctrl+V để gửi (ảnh cũng đã tải về máy)':'Đã tải ảnh phiếu về máy, đính kèm vào Zalo để gửi');
+      var ph=String(o.phone||'').replace(/\D/g,'');window.open(ph?'https://zalo.me/'+ph:'https://chat.zalo.me/','_blank');
+     };
+     if(navigator.clipboard&&typeof window.ClipboardItem!=='undefined'){navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(function(){done(true)},function(){done(false)})}else done(false);
+    };
+    if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){
+     navigator.share({files:[file],title:name.replace(/\.png$/i,''),text:(ship?'Phiếu giao hàng ':'Phiếu đơn hàng ')+o.code}).catch(function(){fallback()});
+    }else fallback();
+   },'image/png');
+  }).catch(function(e){clean();toast('Lỗi tạo ảnh phiếu','warning');console.warn(e)});
+ },350)};
+window.aoShareOrder=function(id){aoShareSlip(id,0)};
+window.aoShareShip=function(id){aoShareSlip(id,1)};
 window.aoPrint=function(id){var o=get(id);if(!o)return;
- var h='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(o.code)+'</title><style>@page{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif;color:#111;margin:0}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:6px 8px;font-size:13px}th{background:#eee}.n{text-align:right}</style></head><body><h2>PHIẾU ĐƠN HÀNG</h2><div>Mã đơn: <b>'+esc(o.code)+'</b></div><div>Đại lý: <b>'+esc(o.customerName)+'</b> '+esc([o.address,o.phone].filter(Boolean).join(' · '))+'</div><div>Ngày đặt: '+vd(o.orderDate)+' · Giao dự kiến: '+vd(o.expectedDate)+'</div><table><tr><th>#</th><th>Sản phẩm</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th></tr>'+sortIt(o.items).map(function(x,i){return'<tr><td>'+(i+1)+'</td><td>'+esc(x.name)+'</td><td class="n">'+qEff(x)+'</td><td class="n">'+money(x.price)+'</td><td class="n">'+money(lineSum(x))+'</td></tr>'}).join('')+'<tr><td colspan="4" class="n"><b>TỔNG</b></td><td class="n"><b>'+money(total(o.items))+'</b></td></tr></table>'+(o.note?'<p>Ghi chú: '+esc(o.note)+'</p>':'')+'</body></html>';
+ var h=aoSlipHtml(o,0);
  var f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
  document.body.appendChild(f);
  var d=f.contentWindow.document;d.open();d.write(h);d.close();
@@ -37979,7 +38068,7 @@ window.aoPrint=function(id){var o=get(id);if(!o)return;
  setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('Không mở được hộp thoại in','warning');kill()}},250)};
 window.aoPrintShip=function(id){var o=get(id);if(!o)return;
  var cb=function(v){return v?'☑':'☐'},unitOf=function(x){var p=prods().filter(function(n){return n.name===x.name})[0]||{};return x.unit||p.unit||'Cái'};
- var h='<!doctype html><html><head><meta charset="utf-8"><title>Phiếu giao '+esc(o.code)+'</title><style>@page{size:A4 portrait;margin:10mm}body{font-family:Arial,sans-serif;color:#111;margin:0}h2{margin:0 0 6px;font-size:22px}.b{font-size:17px;font-weight:700}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #666;padding:7px 6px;font-size:13px}th{background:#eee}.n{text-align:center}.r{text-align:right;white-space:nowrap}.nt{font-size:12px;line-height:1.9;white-space:nowrap}.sg{display:flex;justify-content:space-between;margin-top:40px;text-align:center;font-size:14px}.sg div{width:45%}</style></head><body><h2>PHIẾU GIAO HÀNG</h2><div>Mã đơn: <b>'+esc(o.code)+'</b> · Giao dự kiến: <b>'+vd(o.expectedDate)+'</b></div><div class="b" style="margin-top:6px">'+esc(o.customerName)+'</div><div>'+esc([o.address,o.phone].filter(Boolean).join(' · '))+'</div><table><tr><th class="n">#</th><th>Sản phẩm</th><th class="n">ĐVT</th><th class="n">SL đặt</th><th class="n">SL giao</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th style="width:27%">Ghi chú</th></tr>'+sortIt(o.items).map(function(x,i){var xs=xsOf(x),dt=xs.some(function(e){return e.c==='ok'||e.c==='expired'}),rt=xs.some(function(e){return RET(e.c)});return'<tr><td class="n">'+(i+1)+'</td><td>'+esc(x.name)+'</td><td class="n">'+esc(unitOf(x))+'</td><td class="n"><b>'+qEff(x)+'</b></td><td></td><td class="r">'+money(x.price)+'</td><td class="r">'+money(lineSum(x))+'</td><td class="nt">'+cb(dt)+' Đổi date &nbsp;'+cb(rt)+' Hoàn trả<br>☐ Khác: ..........................</td></tr>'}).join('')+'<tr><td colspan="6" class="r"><b>TỔNG</b></td><td class="r"><b>'+money(total(o.items))+'</b></td><td></td></tr></table>'+(o.note?'<p>Ghi chú đơn: '+esc(o.note)+'</p>':'')+'<div class="sg"><div>Người giao<br><br><br></div><div>Người nhận<br><br><br></div></div></body></html>';
+ var h=aoSlipHtml(o,1);
  var f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
  document.body.appendChild(f);
  var d=f.contentWindow.document;d.open();d.write(h);d.close();
@@ -38355,7 +38444,7 @@ window.aoSaveTb=function(id,cb,st,rs){var o=get(id),bad=null;
  db.collection(COL).doc(id).update(up).then(function(){dirty=false;toast(st?'Đã lưu - đơn chuyển sang Đã giao':'Đã lưu bảng giao hàng');cb&&cb()}).catch(function(e){Swal.fire({icon:'error',title:'Không lưu được',text:e.message})});
 };
 window.aoFinal=function(id){if(dirty)aoSaveTb(id,function(){aoDeliver(id)});else aoDeliver(id)};
-function doneHtml(o){var id=o.id;return'<div class="ao-done"><div class="ao-done-t">✓ Đã giao · '+esc(o.code)+'</div><div class="ao-sub">Thực thu '+money(o.total||total(o.items))+(o.deliveredDate?' · giao '+vd(o.deliveredDate):'')+'</div><div class="ao-done-a"><button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button><button class="ao-btn g s" onclick="aoPrint(\''+id+'\')">🖨 In phiếu</button><button class="ao-btn g s" onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button class="ao-btn g s" onclick="aoZalo(\''+id+'\')">💬 Gửi Zalo</button><button class="ao-btn g s" onclick="aoNextAg(\''+id+'\')">Sang đại lý tiếp theo →</button></div></div>'}
+function doneHtml(o){var id=o.id;return'<div class="ao-done"><div class="ao-done-t">✓ Đã giao · '+esc(o.code)+'</div><div class="ao-sub">Thực thu '+money(o.total||total(o.items))+(o.deliveredDate?' · giao '+vd(o.deliveredDate):'')+'</div><div class="ao-done-a"><button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button><button class="ao-btn g s" onclick="aoPrint(\''+id+'\')">🖨 In phiếu</button><button class="ao-btn g s" onclick="aoShareOrder(\''+id+'\')">💬 Zalo ảnh đơn đặt</button><button class="ao-btn g s" onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button class="ao-btn g s" onclick="aoShareShip(\''+id+'\')">💬 Zalo ảnh phiếu giao</button><button class="ao-btn g s" onclick="aoZalo(\''+id+'\')">💬 Gửi Zalo</button><button class="ao-btn g s" onclick="aoNextAg(\''+id+'\')">Sang đại lý tiếp theo →</button></div></div>'}
 function tlHtml(o){var st=o.status,ix={pending:0,shipping:0,delivered:1}[st],inv=!!o.invoiced;if(ix==null)return'';
  var nd=[['📝','Đặt hàng',vd(o.orderDate),true],['✅','Đã giao',o.deliveredDate?vd(o.deliveredDate):'',ix>=1],['🧾','Chốt phiếu',inv?'đã chốt':'',inv]];
  return'<div class="ao-tl">'+nd.map(function(n,i){return'<div class="ao-tn'+(n[3]?' on':'')+'"><div class="ao-td">'+n[0]+'</div><b>'+n[1]+'</b><small>'+n[2]+'</small></div>'+(i<nd.length-1?'<div class="ao-tc'+(nd[i+1][3]?' on':'')+'"></div>':'')}).join('')+'</div>'}
@@ -38373,7 +38462,7 @@ window.aoView=function(id){
  (rt.length?'<div class="ao-sub"><b>Đã trả/đổi:</b> '+rt.map(function(r){return(r.kind==='swap'?'🔄 ':'↩ ')+esc(r.item)+' ×'+r.qty+' ('+vd(r.date)+') <a href="#" onclick="aoDelRet(\''+id+'\',\''+r.id+'\');return false" style="color:#dc2626">xoá</a>'}).join(' · ')+'</div>':'')+
  (stp==='delivered'&&!inv?'<div class="ao-hint">Chốt đơn xong mới trừ kho và ghi công nợ (một phiếu gồm hàng giao + hoàn trả + đổi date). Hàng đổi date được xuất thêm ngoài SL giao thực tế (không tính tiền); hoàn trả nằm trong SL giao thực tế.</div>':'')+
  (hv.length&&(stp==='delivered'||inv)?'<details class="ao-hist"><summary>🕘 Lịch sử hoàn thành ('+hv.length+')</summary>'+hv.slice().reverse().slice(0,15).map(function(h){return'<div class="ao-sub">'+new Date(h.t).toLocaleString('vi-VN')+(h.by?' · '+esc(h.by):'')+' · '+esc(h.act)+'</div>'}).join('')+'</details>':'')+
- '<div class="ao-foot"><div class="ao-foot-l"><button class="ao-dk k-back" onclick="aoBack()"><i>←</i><span>Quay lại</span></button><button class="ao-dk k-zalo" onclick="aoCopy(\''+id+'\')"><i>💬</i><span>Zalo</span></button><details class="ao-dd"><summary class="ao-dk k-print"><i>🖨</i><span>In ▾</span></summary><div class="ao-ddm up"><button onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button></div></details><button class="ao-dk k-edit" onclick="aoEdit(\''+id+'\')"><i>✏️</i><span>Sửa</span></button><button class="ao-dk k-dup" onclick="aoDup(\''+id+'\')"><i>📋</i><span>Đặt lại</span></button>'+(stp!=='cancelled'?'<button class="ao-dk k-cancel" onclick="aoSt(\''+id+'\',\'cancelled\')"><i>⛔</i><span>Huỷ đơn</span></button>':'')+'<button class="ao-dk k-del" onclick="aoDel(\''+id+'\')"><i>🗑</i><span>Xoá</span></button><details class="ao-dd ao-more"><summary class="ao-dk k-more"><i>⋯</i></summary><div class="ao-ddm up ao-sheet"><button class="s-zalo" onclick="aoCopy(\''+id+'\')">💬 Gửi Zalo</button><button class="s-in" onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button class="s-in" onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button onclick="aoEdit(\''+id+'\')">✏️ Sửa đơn</button><button onclick="aoDup(\''+id+'\')">📋 Đặt lại đơn này</button>'+(stp!=='cancelled'?'<button class="dng" onclick="aoSt(\''+id+'\',\'cancelled\')">⛔ Huỷ đơn</button>':'')+'<button class="dng" onclick="aoDel(\''+id+'\')">🗑 Xoá đơn</button></div></details></div><div class="ao-foot-r"><div id="ao-sm">'+sumHtml(o)+'</div>'+'<div class="ao-acts ao-main">'+(!inv&&(stp==='pending'||stp==='shipping')?'<button class="ao-btn s" onclick="aoSaveGo(\''+id+'\')">💾 Lưu<span class="ao-lt"> (chuyển sang Đã giao)</span></button>':'')+(!inv&&stp==='delivered'?'<button class="ao-btn s" onclick="aoSaveTb(\''+id+'\')">💾 Lưu bảng giao</button>':'')+(stp==='delivered'&&!inv?'<button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button>':'')+(inv&&opts?'<button class="ao-btn s ao-sw" onclick="aoFlow(\''+id+'\')">↩ Trả / 🔄 Đổi thêm</button>':'')+'</div></div></div>';
+ '<div class="ao-foot"><div class="ao-foot-l"><button class="ao-dk k-back" onclick="aoBack()"><i>←</i><span>Quay lại</span></button><button class="ao-dk k-zalo" onclick="aoCopy(\''+id+'\')"><i>💬</i><span>Zalo</span></button><details class="ao-dd"><summary class="ao-dk k-print"><i>🖨</i><span>In ▾</span></summary><div class="ao-ddm up"><button onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button onclick="aoShareOrder(\''+id+'\')">💬 Zalo ảnh đơn đặt</button><button onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button onclick="aoShareShip(\''+id+'\')">💬 Zalo ảnh phiếu giao</button></div></details><button class="ao-dk k-edit" onclick="aoEdit(\''+id+'\')"><i>✏️</i><span>Sửa</span></button><button class="ao-dk k-dup" onclick="aoDup(\''+id+'\')"><i>📋</i><span>Đặt lại</span></button>'+(stp!=='cancelled'?'<button class="ao-dk k-cancel" onclick="aoSt(\''+id+'\',\'cancelled\')"><i>⛔</i><span>Huỷ đơn</span></button>':'')+'<button class="ao-dk k-del" onclick="aoDel(\''+id+'\')"><i>🗑</i><span>Xoá</span></button><details class="ao-dd ao-more"><summary class="ao-dk k-more"><i>⋯</i></summary><div class="ao-ddm up ao-sheet"><button class="s-zalo" onclick="aoCopy(\''+id+'\')">💬 Gửi Zalo</button><button class="s-in" onclick="aoPrint(\''+id+'\')">🧾 In đơn đặt</button><button class="s-zalo" onclick="aoShareOrder(\''+id+'\')">💬 Zalo ảnh đơn đặt</button><button class="s-in" onclick="aoPrintShip(\''+id+'\')">🚚 In phiếu giao</button><button class="s-zalo" onclick="aoShareShip(\''+id+'\')">💬 Zalo ảnh phiếu giao</button><button onclick="aoEdit(\''+id+'\')">✏️ Sửa đơn</button><button onclick="aoDup(\''+id+'\')">📋 Đặt lại đơn này</button>'+(stp!=='cancelled'?'<button class="dng" onclick="aoSt(\''+id+'\',\'cancelled\')">⛔ Huỷ đơn</button>':'')+'<button class="dng" onclick="aoDel(\''+id+'\')">🗑 Xoá đơn</button></div></details></div><div class="ao-foot-r"><div id="ao-sm">'+sumHtml(o)+'</div>'+'<div class="ao-acts ao-main">'+(!inv&&(stp==='pending'||stp==='shipping')?'<button class="ao-btn s" onclick="aoSaveGo(\''+id+'\')">💾 Lưu<span class="ao-lt"> (chuyển sang Đã giao)</span></button>':'')+(!inv&&stp==='delivered'?'<button class="ao-btn s" onclick="aoSaveTb(\''+id+'\')">💾 Lưu bảng giao</button>':'')+(stp==='delivered'&&!inv?'<button class="ao-btn s ao-sw" onclick="aoFinal(\''+id+'\')">🧾 Tạo phiếu bán (chốt đơn)</button>':'')+(inv&&opts?'<button class="ao-btn s ao-sw" onclick="aoFlow(\''+id+'\')">↩ Trả / 🔄 Đổi thêm</button>':'')+'</div></div></div>';
  show(h,'view');
 };
 window.aoSt=function(id,k){var o=get(id);if(!o||o.status===k)return;
