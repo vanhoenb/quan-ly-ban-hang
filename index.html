@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="vi" class="glass">
 <head>
+<script id="v165-timer-guard">
+/* V165: các vòng lặp nhanh (<=1 giây) tự tạm dừng khi tab/ứng dụng đang bị ẩn -> đỡ tốn pin & CPU trên điện thoại.
+   Khi quay lại màn hình, chúng chạy tiếp ngay ở nhịp kế tiếp. Vòng lặp chậm (>1 giây) giữ nguyên. */
+(function () {
+  try {
+    var _si = window.setInterval;
+    window.setInterval = function (fn, ms) {
+      if (typeof fn === 'function' && typeof ms === 'number' && ms <= 1000) {
+        var extra = Array.prototype.slice.call(arguments, 2);
+        return _si.call(window, function () {
+          if (document.hidden) return;
+          return fn.apply(this, extra);
+        }, ms);
+      }
+      return _si.apply(window, arguments);
+    };
+  } catch (e) { }
+})();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script>
