@@ -39842,8 +39842,13 @@ html.dark .vs-sec{background:#1e293b;color:#e2e8f0}
 #vs-sheet .vq-seg button{flex:1;border:0;background:transparent;border-radius:8px;height:34px;font-weight:800;font-size:12.5px;color:#475569;cursor:pointer;white-space:nowrap}
 #vs-sheet .vq-seg button.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(15,23,42,.25)}
 #vs-sheet .vq-px{flex:none;height:40px;padding:0 12px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer}
-#vs-sheet #vq-rwrap{position:relative}
-#vs-sheet #vq-reader{width:100%;max-width:340px;margin:0 auto;min-height:120px;border-radius:10px;overflow:hidden;background:#0f172a}
+#vs-sheet #vq-rwrap{position:relative;width:100%;height:var(--vqh,230px);overflow:hidden;border-radius:10px;background:#0f172a}
+#vs-sheet #vq-reader{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);width:100%;min-height:0;margin:0;background:#0f172a}
+#vs-sheet #vq-ov{display:none;position:absolute;left:6px;right:6px;bottom:6px;z-index:6;padding:7px 10px;border-radius:10px;font-size:13px;font-weight:800;line-height:1.3;color:#fff;text-align:center;pointer-events:none}
+#vs-sheet #vq-ov.on{display:block}
+#vs-sheet #vq-ov.ok{background:rgba(22,163,74,.95)}
+#vs-sheet #vq-ov.warn{background:rgba(217,119,6,.95)}
+#vs-sheet #vq-ov.bad{background:rgba(220,38,38,.95)}
 #vs-sheet .vq-del{margin-left:auto;flex:none;width:30px;height:30px;border-radius:9px;border:0;background:rgba(220,38,38,.1);color:#dc2626;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 #vs-sheet .vq-del:hover{background:#dc2626;color:#fff}
 #vs-sheet #vq-reader video{border-radius:10px}
@@ -40191,7 +40196,7 @@ function build(){
   '<input type="file" id="vs-file" accept="image/*" capture="environment" class="vs-off" onchange="vsPhoto(this)"><input type="file" id="vs-file2" accept="image/*" multiple class="vs-off" onchange="vsPhoto(this)">'+
   ''+
   '<div class="vs-stk" id="vs-stk"><div class="vq-srow"><div class="vq-sbox"><span>🔍</span><input id="vs-pq" type="search" placeholder="Tìm sản phẩm" autocomplete="off" oninput="vsPq(this.value)"></div><button type="button" class="vq-btn vq-scan" id="vq-bscan" onclick="vqToggle()">📷 Quét QR</button><button type="button" class="vq-btn vq-ic" title="Chọn ảnh có mã QR / mã vạch" onclick="vqPickImg()">🖼️<span class="vq-lb"> Ảnh QR</span></button></div><div class="vs-gc" id="vs-gc"></div></div>'+
-  '<div id="vq-panel"><div class="vq-phd"><div class="vq-seg"><button type="button" id="vq-mCode" class="on" onclick="vqModeCode()">▦ Mã vạch / QR</button><button type="button" id="vq-mDate" onclick="vqModeDate()">📅 Đọc ngày in</button></div><button type="button" class="vq-px" onclick="vqStop()">✕ Đóng</button></div><div id="vq-rwrap"><div id="vq-reader"></div><div id="vq-dframe"><span>Đưa dòng NSX / HSD vào khung vàng</span></div></div><div class="vq-pstat" id="vq-pstat"></div><div id="vq-dRow" class="vq-prow"><button type="button" class="vq-btn vq-scan" onclick="vqGrabDate()">📸 Chụp &amp; đọc ngày</button><button type="button" class="vq-btn" onclick="vqPickShot()">📱 Chụp bằng camera máy</button></div><div class="vq-prow"><label><input type="checkbox" id="vq-optFocus" checked> Quét xong nhảy vào ô TỒN</label><label><input type="checkbox" id="vq-optBeep" checked> Bíp / rung</label></div></div>'+
+  '<div id="vq-panel"><div class="vq-phd"><div class="vq-seg"><button type="button" id="vq-mCode" class="on" onclick="vqModeCode()">▦ Mã vạch / QR</button><button type="button" id="vq-mDate" onclick="vqModeDate()">📅 Đọc ngày in</button></div></div><div id="vq-rwrap"><div id="vq-reader"></div><div id="vq-dframe"><span>Đưa dòng NSX / HSD vào khung vàng</span></div><div id="vq-ov"></div></div><div class="vq-pstat" id="vq-pstat"></div><div id="vq-dRow" class="vq-prow"><button type="button" class="vq-btn vq-scan" onclick="vqGrabDate()">📸 Chụp &amp; đọc ngày</button><button type="button" class="vq-btn" onclick="vqPickShot()">📱 Chụp bằng camera máy</button></div><div class="vq-prow"><label><input type="checkbox" id="vq-optFocus" checked> Quét xong nhảy vào ô TỒN</label><label><input type="checkbox" id="vq-optBeep" checked> Bíp / rung</label></div></div>'+
   '<input type="file" id="vq-fileqr" accept="image/*" class="vs-off"><input type="file" id="vq-fileshot" accept="image/*" capture="environment" class="vs-off"><div id="vq-reader-file" class="vs-off"></div>'+
   '<div id="vq-last"></div>'+
   '<div id="vq-dconf"><b>📅 Kiểm tra lại ngày vừa đọc</b><img id="vq-dimg" alt=""><small id="vq-draw"></small><div class="vq-dg"><div><label>NSX (ddmmyyyy)</label><input id="vq-dN" type="text" inputmode="numeric" maxlength="10"></div><div><label>HSD (ddmmyyyy)</label><input id="vq-dH" type="text" inputmode="numeric" maxlength="10"></div></div><label class="vq-dl">Gắn cho sản phẩm</label><select id="vq-dSel"></select><div class="vq-row2"><button type="button" class="vq-btn" style="flex:1" onclick="vqDCancel()">Hủy</button><button type="button" class="vq-btn vq-scan" style="flex:2" onclick="vqDOk()">✔ Dùng ngày này</button></div></div>'+
@@ -40912,6 +40917,7 @@ function opt(id){var e=$(id);return !e||e.checked}
 function beep(bad){if(!opt('vq-optBeep'))return;try{navigator.vibrate&&navigator.vibrate(bad?[60,40,60]:35)}catch(e){}
  try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=bad?260:900;o.connect(g);g.connect(a.destination);g.gain.value=.08;o.start();setTimeout(function(){o.stop();a.close()},bad?200:90)}catch(e){}}
 function cardEl(name){var a=document.querySelectorAll('#vs-prods .vs-pc');for(var i=0;i<a.length;i++)if(a[i].getAttribute('data-n')===name)return a[i];return null}
+var ovT=null;function ov(m,c){var e=$('vq-ov');if(!e||!qs.sc)return;e.className='on '+(c||'ok');e.textContent=m;clearTimeout(ovT);ovT=setTimeout(function(){e.className=''},3200)}
 function showLast(cls,h){var L=$('vq-last');if(!L)return;L.className=cls||'';L.innerHTML=h||''}
 function showCard(name,center){
  var el=cardEl(name);if(!el)return null;
@@ -40942,7 +40948,7 @@ function qApply(raw,forced){
   if(r.nsx&&r.hsd&&addM(r.nsx,m)!==r.hsd)h+='<br><i style="font-size:12px">HSD trên mã khác cài đặt '+m+' tháng — phiếu tính cảnh báo theo NSX và cài đặt hiện có.</i>';
   if(oldN&&oldN!==v.nsx)h+='<br><i style="font-size:12px">NSX trước đó: '+fd(oldN)+' → đã đổi theo mã vừa quét</i>';
   h+='<span class="vq-hint">→ Nhập số lượng TỒN ở thẻ bên dưới</span>'}
- showLast(cls,h);beep();
+ showLast(cls,h);ov(nsx?('✅ '+name+' · NSX '+fd(nsx)):('⚠️ '+name+' — mã không chứa ngày'),nsx?'ok':'warn');beep();
  if(nsx&&opt('vq-optFocus')&&el){var inp=el.querySelector('[data-k="stock"]');if(inp)setTimeout(function(){inp.focus();inp.select&&inp.select()},350)}
 }
 function qUnknown(r,cands){
@@ -40950,7 +40956,7 @@ function qUnknown(r,cands){
  $('vq-unkMsg').textContent=cands?'Mã này khớp nhiều sản phẩm — chọn đúng loại (lần sau tự nhận, nhớ trên máy này):':'Chọn đúng sản phẩm một lần — lần sau quét mã này tự nhận (nhớ trên máy này):';
  var names=cands||allProds().map(function(p){return p.name});
  $('vq-unkSel').innerHTML=names.map(function(n){return'<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
- $('vq-unk').classList.add('on');showLast('','');beep(true);
+ $('vq-unk').classList.add('on');showLast('','');ov('❓ Chưa nhận ra mã — chọn sản phẩm bên dưới','bad');beep(true);
  $('vq-unk').scrollIntoView({block:'center',behavior:'smooth'})}
 window.vqUnkCancel=function(){qs.unk=null;$('vq-unk').classList.remove('on')};
 window.vqUnkOk=function(){
@@ -40975,16 +40981,17 @@ window.vqToggle=async function(){
  if(typeof Html5Qrcode==='undefined'){toast('Chưa tải được thư viện quét (cần mạng)','warning');return}
  var P2=$('vq-panel'),B=$('vq-bscan');
  P2.classList.add('on');B.classList.add('on');B.textContent='⏹ Đóng';
+ var rw=$('vq-rwrap'),CH=Math.max(170,Math.min(260,Math.round(rw.clientWidth*.58)));rw.style.setProperty('--vqh',CH+'px');
  var F=window.Html5QrcodeSupportedFormats,fm=F?[F.QR_CODE,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.DATA_MATRIX].filter(function(x){return x!=null}):null;
  var cfg={useBarCodeDetectorIfSupported:true};if(fm&&fm.length)cfg.formatsToSupport=fm;
  var sc=new Html5Qrcode('vq-reader',cfg);qs.sc=sc;
  try{
-  await sc.start({facingMode:'environment'},{fps:20,aspectRatio:1.25,disableFlip:false,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]},qrbox:function(w,h){var z=Math.floor(Math.min(w,h)*.78);return{width:z,height:z}}},onDecoded,function(){});
+  await sc.start({facingMode:'environment'},{fps:20,disableFlip:false,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]},qrbox:function(w,h){var z=Math.floor(CH*.86);return{width:Math.min(Math.floor(w*.9),Math.floor(z*1.5)),height:z}}},onDecoded,function(){});
   if(qs.sc!==sc){try{await sc.stop();sc.clear()}catch(e){}return}
   setMode(qs.mode);
   try{P2.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
  }catch(err){
-  if(qs.sc===sc){qs.sc=null;$('vq-pstat').textContent='Không mở được camera: hãy cấp quyền camera cho trang này. Bấm ✕ Đóng để thoát, hoặc dùng 🖼️ Ảnh QR / 📱 Chụp bằng camera máy.';B.classList.remove('on');B.textContent='📷 Quét QR'}}
+  if(qs.sc===sc){qs.sc=null;$('vq-pstat').textContent='Không mở được camera: hãy cấp quyền camera cho trang này. Bấm nút ⏹ Đóng ở trên để thoát, hoặc dùng 🖼️ Ảnh QR / 📱 Chụp bằng camera máy.';B.classList.remove('on');B.textContent='📷 Quét QR'}}
 };
 window.vqStop=async function(){
  var s=qs.sc;qs.sc=null;
@@ -41024,10 +41031,17 @@ window.vqOpenDate=async function(){
 
 /* ----- Đọc ngày in trên hộp bằng OCR (Tesseract.js, tải khi dùng lần đầu) ----- */
 function loadTess(){return new Promise(function(ok,no){if(window.Tesseract)return ok();var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=function(){no(new Error('offline'))};document.head.appendChild(sc)})}
+function variant(c,mode){var o=document.createElement('canvas');o.width=c.width;o.height=c.height;var x=o.getContext('2d');x.drawImage(c,0,0);
+ var id=x.getImageData(0,0,o.width,o.height),d=id.data,i;
+ for(i=0;i<d.length;i+=4){var g=d[i];if(mode==='inv')g=255-g;else if(mode==='bin')g=g<128?0:255;d[i]=d[i+1]=d[i+2]=g}
+ x.putImageData(id,0,0);return o}
 async function ocr(canvas){
  await loadTess();
  if(!qs.tess)qs.tess=await Tesseract.createWorker('eng');
- var r=await qs.tess.recognize(canvas);return r.data.text||''}
+ try{await qs.tess.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789NSXHDnsxhd:/.- '})}catch(e){}
+ var outs=[];
+ for(var k=0;k<3;k++){var cv=k===0?canvas:variant(canvas,k===1?'inv':'bin');var r=await qs.tess.recognize(cv);outs.push(r.data.text||'')}
+ return outs}
 function prep(src,sx,sy,sw,sh,maxW){
  var sc=Math.min(2.5,maxW/sw),c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
  var x=c.getContext('2d');x.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
@@ -41036,10 +41050,23 @@ function prep(src,sx,sy,sw,sh,maxW){
  var k=hi>lo?255/(hi-lo):1;for(i=0;i<d.length;i+=4){g=Math.max(0,Math.min(255,(d[i]-lo)*k));d[i]=d[i+1]=d[i+2]=g}
  x.putImageData(id,0,0);return c}
 function fixOcr(t){return String(t).replace(/[0-9OoIl|SB][0-9OoIl|SB\/.\-: ]{4,}[0-9OoIl|SB]/g,function(m){return m.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/S/g,'5').replace(/B/g,'8')})}
-function readDates(text){var r=parseQR(fixOcr(text));return{nsx:r.nsx,hsd:r.hsd,text:text}}
+function digitDates(t){var out=[],m,re=/(\d{1,2})\s*[\/.\-: ]\s*(\d{1,2})\s*[\/.\-: ]\s*(\d{4}|\d{2})(?!\d)/g,d;
+ while(m=re.exec(t)){d=qDate(m[1]+'/'+m[2]+'/'+m[3]);if(d)out.push({i:m.index,d:d})}
+ var re2=/(?:^|\D)(\d{2})(\d{2})(\d{4}|\d{2})(?!\d)/g;
+ while(m=re2.exec(t)){d=qDate(m[1]+'/'+m[2]+'/'+m[3]);if(d&&!out.some(function(o){return Math.abs(o.i-m.index)<3}))out.push({i:m.index,d:d})}
+ return out.sort(function(a,b){return a.i-b.i}).map(function(o){return o.d})}
+/* Quy ước in trên hộp: 2 dòng = NSX rồi đến HSD; chỉ 1 dòng = chỉ có NSX */
+function readOne(text){var t=fixOcr(text),ds=digitDates(t),n=null,h=null;
+ if(ds.length>=2){n=ds[0];h=ds[1];if(n>h){var x=n;n=h;h=x}}
+ else if(ds.length===1){n=ds[0]}
+ else{var r=parseQR(t);n=r.nsx;h=r.hsd}
+ return{nsx:n,hsd:h,text:text}}
+function readDates(texts){var arr=[].concat(texts),best=null,sc=-1;
+ arr.forEach(function(t){var r=readOne(t),k=(r.nsx?1:0)+(r.hsd?1:0);if(k>sc){sc=k;best=r}});
+ if(best)best.text=arr.join(' | ');return best||{nsx:null,hsd:null,text:''}}
 window.vqGrabDate=function(){
  var v=document.querySelector('#vq-reader video');if(!v||!v.videoWidth){toast('Camera chưa sẵn sàng','warning');return}
- var W=v.videoWidth,H=v.videoHeight,c=prep(v,W*.04,H*.28,W*.92,H*.44,1500);doOcr(c)};
+ var W=v.videoWidth,H=v.videoHeight,Vh=v.clientHeight||1,CH=$('vq-rwrap').clientHeight||Vh,y0=Math.max(0,.5-(CH*.22)/Vh),fh=Math.min(1-y0,(CH*.44)/Vh),c=prep(v,W*.04,H*y0,W*.92,H*fh,1800);doOcr(c)};
 async function doOcr(c){
  $('vq-pstat').textContent='⏳ Đang đọc chữ… (lần đầu tải bộ đọc ~ vài giây)';
  var txt='';try{txt=await ocr(c)}catch(e){$('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Hãy nhập NSX tay.';toast('Cần mạng để đọc chữ','warning');return}
