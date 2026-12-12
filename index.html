@@ -39843,7 +39843,9 @@ html.dark .vs-sec{background:#1e293b;color:#e2e8f0}
 #vs-sheet .vq-seg button.on{background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(15,23,42,.25)}
 #vs-sheet .vq-px{flex:none;height:40px;padding:0 12px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer}
 #vs-sheet #vq-rwrap{position:relative}
-#vs-sheet #vq-reader{width:100%;min-height:120px;border-radius:10px;overflow:hidden;background:#0f172a}
+#vs-sheet #vq-reader{width:100%;max-width:340px;margin:0 auto;min-height:120px;border-radius:10px;overflow:hidden;background:#0f172a}
+#vs-sheet .vq-del{margin-left:auto;flex:none;width:30px;height:30px;border-radius:9px;border:0;background:rgba(220,38,38,.1);color:#dc2626;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+#vs-sheet .vq-del:hover{background:#dc2626;color:#fff}
 #vs-sheet #vq-reader video{border-radius:10px}
 #vs-sheet #vq-dframe{display:none;position:absolute;left:4%;right:4%;top:28%;height:44%;border:3px dashed #fde047;border-radius:10px;pointer-events:none;box-shadow:0 0 0 999px rgba(15,23,42,.45)}
 #vs-sheet #vq-dframe span{position:absolute;left:0;right:0;top:-26px;text-align:center;color:#fff;font-size:12px;font-weight:800;text-shadow:0 1px 3px #000}
@@ -40519,7 +40521,7 @@ window.vsHsdSet=function(){
 };
 function pcard(p){
  var v=D.v[p.name]||{};
- return'<div class="vs-pc'+(isF(v)?' on':'')+'" data-n="'+esc(p.name)+'"><div class="vs-pn"><span>'+esc(p.name)+(v.qr?'<em class="vq-b">📷 QR</em>':v.ocr?'<em class="vq-b">📅 Chụp ngày</em>':'')+'</span><small>'+esc(p.unit||'')+'</small></div><div class="vs-g">'+
+ return'<div class="vs-pc'+(isF(v)?' on':'')+'" data-n="'+esc(p.name)+'"><div class="vs-pn"><span>'+esc(p.name)+(v.qr?'<em class="vq-b">📷 QR</em>':v.ocr?'<em class="vq-b">📅 Chụp ngày</em>':'')+'</span><small>'+esc(p.unit||'')+'</small><button type="button" class="vq-del" title="Xoá sản phẩm này khỏi phiếu" onclick="vqDel(this)">🗑</button></div><div class="vs-g">'+
   fld('t','TỒN','stock',v.stock)+
   '<div class="vs-f n"><label>NSX</label><div class="vs-nsx"><input class="vs-nt" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" data-k="nsx" value="'+(v.nsx?fy(v.nsx):'')+'"><label class="vs-cal">📅<input type="date" tabindex="-1" data-k="cal" value="'+esc(v.nsx||'')+'" onclick="try{this.showPicker()}catch(e){}"></label></div></div>'+
   fld('d','ĐỔI DATE','swap',v.swap)+fld('o','ĐẶT','order',v.order)+'</div><div class="vs-wr">'+warnHtml(p.name,v)+'</div></div>';
@@ -40973,9 +40975,11 @@ window.vqToggle=async function(){
  if(typeof Html5Qrcode==='undefined'){toast('Chưa tải được thư viện quét (cần mạng)','warning');return}
  var P2=$('vq-panel'),B=$('vq-bscan');
  P2.classList.add('on');B.classList.add('on');B.textContent='⏹ Đóng';
- var sc=new Html5Qrcode('vq-reader',{useBarCodeDetectorIfSupported:true});qs.sc=sc;
+ var F=window.Html5QrcodeSupportedFormats,fm=F?[F.QR_CODE,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.DATA_MATRIX].filter(function(x){return x!=null}):null;
+ var cfg={useBarCodeDetectorIfSupported:true};if(fm&&fm.length)cfg.formatsToSupport=fm;
+ var sc=new Html5Qrcode('vq-reader',cfg);qs.sc=sc;
  try{
-  await sc.start({facingMode:'environment'},{fps:15,qrbox:function(w,h){return{width:Math.floor(w*.82),height:Math.floor(Math.min(h*.8,w*.55))}}},onDecoded,function(){});
+  await sc.start({facingMode:'environment'},{fps:20,aspectRatio:1.25,disableFlip:false,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]},qrbox:function(w,h){var z=Math.floor(Math.min(w,h)*.78);return{width:z,height:z}}},onDecoded,function(){});
   if(qs.sc!==sc){try{await sc.stop();sc.clear()}catch(e){}return}
   setMode(qs.mode);
   try{P2.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
@@ -40993,6 +40997,12 @@ window.__vqReset=function(){
  ['vq-unk','vq-dconf'].forEach(function(i){var e=$(i);if(e)e.classList.remove('on')});showLast('','');
  try{var o=JSON.parse(localStorage.getItem('pm_vs_qr_opt')||'{}');if($('vq-optFocus'))$('vq-optFocus').checked=o.focus!==false;if($('vq-optBeep'))$('vq-optBeep').checked=o.beep!==false}catch(e){}
  if($('vq-mCode'))setMode('code')};
+window.vqDel=function(b){
+ if(!D||!b)return;var card=b.closest('.vs-pc');if(!card)return;var n=card.getAttribute('data-n');
+ var go=function(){delete D.v[n];D.ord=(D.ord||[]).filter(function(x){return x!==n});D.dirty=true;draftSched();renderProds();updChips();if(qs.lastName===n)showLast('','')};
+ var v=D.v[n];
+ if(isF(v)){Swal.fire({icon:'question',title:'Xoá sản phẩm khỏi phiếu?',text:n,showCancelButton:true,confirmButtonText:'Xoá',cancelButtonText:'Giữ lại',confirmButtonColor:'#dc2626'}).then(function(r){if(r.isConfirmed)go()})}
+ else go()};
 window.vqPickImg=function(){var e=$('vq-fileqr');if(e)e.click()};
 window.vqPickShot=function(){var e=$('vq-fileshot');if(e)e.click()};
 async function qFile(f){
