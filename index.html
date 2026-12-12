@@ -39932,6 +39932,7 @@ html.dark #vs-sheet .vs-pc.vq-flash{background:#052e1b}
 #vs-sheet #vq-rwrap[data-f="warn"]::after{border-color:#f59e0b}
 #vs-sheet #vq-rwrap[data-f="bad"]::after{border-color:#dc2626}
 /* V192: màu thẻ theo hạn đổi, nút flash/zoom */
+/* V193: quét NSX nhanh, tự điền vào SP vừa quét, chỉ lấy NSX dòng trên */
 .vs-wn.ok{background:#dcfce7;color:#166534}
 html.dark .vs-wn.ok{background:rgba(34,197,94,.2);color:#86efac}
 .vs-pc.wx-exp{border-color:#b91c1c;background:#fff1f2}
@@ -40240,7 +40241,7 @@ function build(){
   '<input type="file" id="vs-file" accept="image/*" capture="environment" class="vs-off" onchange="vsPhoto(this)"><input type="file" id="vs-file2" accept="image/*" multiple class="vs-off" onchange="vsPhoto(this)">'+
   ''+
   '<div class="vs-stk" id="vs-stk"><div class="vq-srow"><div class="vq-sbox"><span>🔍</span><input id="vs-pq" type="search" placeholder="Tìm sản phẩm" autocomplete="off" oninput="vsPq(this.value)"></div><button type="button" class="vq-btn vq-scan" id="vq-bscan" onclick="vqToggle()">📷 Quét QR</button><button type="button" class="vq-btn vq-ic" title="Chọn ảnh có mã QR / mã vạch" onclick="vqPickImg()">🖼️<span class="vq-lb"> Ảnh QR</span></button></div><div class="vs-gc" id="vs-gc"></div></div>'+
-  '<div id="vq-panel"><div class="vq-phd"><div class="vq-seg"><button type="button" id="vq-mCode" class="on" onclick="vqModeCode()">▦ Mã vạch / QR</button><button type="button" id="vq-mDate" onclick="vqModeDate()">📅 Đọc ngày in</button></div><span class="vq-tb" id="vq-torch" style="display:none" onclick="vqTorch()" title="Đèn flash">🔦</span><span class="vq-tb" id="vq-zoom" style="display:none" onclick="vqZoom()" title="Zoom">1×</span></div><div id="vq-rwrap"><div id="vq-reader"></div><div id="vq-dframe"><span>Đưa dòng NSX / HSD vào khung vàng</span></div><div id="vq-ov"></div></div><div class="vq-pstat" id="vq-pstat"></div><div id="vq-dRow" class="vq-prow"><button type="button" class="vq-btn vq-scan" onclick="vqGrabDate()">📸 Chụp &amp; đọc ngày</button><button type="button" class="vq-btn" onclick="vqPickShot()">📱 Chụp bằng camera máy</button></div><div class="vq-prow"><label><input type="checkbox" id="vq-optFocus" checked> Quét xong nhảy vào ô TỒN</label><label><input type="checkbox" id="vq-optBeep" checked> Bíp / rung</label></div></div>'+
+  '<div id="vq-panel"><div class="vq-phd"><div class="vq-seg"><button type="button" id="vq-mCode" class="on" onclick="vqModeCode()">▦ Mã vạch / QR</button><button type="button" id="vq-mDate" onclick="vqModeDate()">📅 Đọc ngày in</button></div><span class="vq-tb" id="vq-torch" style="display:none" onclick="vqTorch()" title="Đèn flash">🔦</span><span class="vq-tb" id="vq-zoom" style="display:none" onclick="vqZoom()" title="Zoom">1×</span></div><div id="vq-rwrap"><div id="vq-reader"></div><div id="vq-dframe"><span>Đưa dòng NSX (dòng trên) vào khung vàng — tự điền</span></div><div id="vq-ov"></div></div><div class="vq-pstat" id="vq-pstat"></div><div id="vq-dRow" class="vq-prow"><button type="button" class="vq-btn vq-scan" onclick="vqGrabDate()">📸 Chụp &amp; đọc ngày</button><button type="button" class="vq-btn" onclick="vqPickShot()">📱 Chụp bằng camera máy</button></div><div class="vq-prow"><label><input type="checkbox" id="vq-optFocus" checked> Quét xong nhảy vào ô TỒN</label><label><input type="checkbox" id="vq-optBeep" checked> Bíp / rung</label></div></div>'+
   '<input type="file" id="vq-fileqr" accept="image/*" class="vs-off"><input type="file" id="vq-fileshot" accept="image/*" capture="environment" class="vs-off"><div id="vq-reader-file" class="vs-off"></div>'+
   '<div id="vq-last"></div>'+
   '<div id="vq-dconf"><b>📅 Kiểm tra lại ngày vừa đọc</b><img id="vq-dimg" alt=""><small id="vq-draw"></small><div class="vq-dg"><div><label>NSX (ddmmyyyy)</label><input id="vq-dN" type="text" inputmode="numeric" maxlength="10"></div><div><label>HSD (ddmmyyyy)</label><input id="vq-dH" type="text" inputmode="numeric" maxlength="10"></div></div><label class="vq-dl">Gắn cho sản phẩm</label><select id="vq-dSel"></select><div class="vq-row2"><button type="button" class="vq-btn" style="flex:1" onclick="vqDCancel()">Hủy</button><button type="button" class="vq-btn vq-scan" style="flex:2" onclick="vqDOk()">✔ Dùng ngày này</button></div></div>'+
@@ -40890,7 +40891,7 @@ function qDate(s){s=String(s||'').trim();var m;
  if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))return isoD(m[1],m[2],m[3]);
  if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))return isoD(m[3],m[2],m[1]);
  if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2})$/))return isoD(m[3],m[2],m[1]);
- if(/^\d{8}$/.test(s)){var a=+s.slice(0,4);return(a>=2000&&a<=2099)?isoD(s.slice(0,4),s.slice(4,6),s.slice(6,8)):isoD(s.slice(4,8),s.slice(2,4),s.slice(0,2))}
+ if(/^\d{8}$/.test(s)){var a=+s.slice(0,4),b=+s.slice(4,8),dm=isoD(s.slice(4,8),s.slice(2,4),s.slice(0,2)),ym=isoD(s.slice(0,4),s.slice(4,6),s.slice(6,8));if(b>=2000&&b<=2099&&dm)return dm;if(a>=2000&&a<=2099&&ym)return ym;return dm||ym}
  if(/^\d{6}$/.test(s))return isoD(s.slice(4,6),s.slice(2,4),s.slice(0,2));
  return null}
 function yymmdd(s){return /^\d{6}$/.test(s)?isoD(s.slice(0,2),s.slice(2,4),s.slice(4,6)):null}
@@ -41044,7 +41045,7 @@ window.vqToggle=async function(){
  var rw=$('vq-rwrap'),CH=130;rw.style.setProperty('--vqh',CH+'px');
  var F=window.Html5QrcodeSupportedFormats,fm=F?[F.QR_CODE,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.DATA_MATRIX].filter(function(x){return x!=null}):null;
  var cfg={useBarCodeDetectorIfSupported:true};if(fm&&fm.length)cfg.formatsToSupport=fm;
- var sc=new Html5Qrcode('vq-reader',cfg);qs.sc=sc;
+ var sc=new Html5Qrcode('vq-reader',cfg);qs.sc=sc;warmTess().catch(function(){});
  try{
   await sc.start({facingMode:'environment'},{fps:20,disableFlip:false,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]},qrbox:function(w,h){return{width:Math.floor(w*.88),height:Math.floor(CH*.8)}}},onDecoded,function(){});
   if(qs.sc!==sc){try{await sc.stop();sc.clear()}catch(e){}return}
@@ -41113,13 +41114,23 @@ function variant(c,mode){var o=document.createElement('canvas');o.width=c.width;
  var id=x.getImageData(0,0,o.width,o.height),d=id.data,i;
  for(i=0;i<d.length;i+=4){var g=d[i];if(mode==='inv')g=255-g;else if(mode==='bin')g=g<128?0:255;d[i]=d[i+1]=d[i+2]=g}
  x.putImageData(id,0,0);return o}
-async function ocr(canvas){
- await loadTess();
- if(!qs.tess)qs.tess=await Tesseract.createWorker('eng');
- try{await qs.tess.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789NSXHDnsxhd:/.- '})}catch(e){}
- var outs=[];
- for(var k=0;k<3;k++){var cv=k===0?canvas:variant(canvas,k===1?'inv':'bin');var r=await qs.tess.recognize(cv);outs.push(r.data.text||'')}
- return outs}
+/* V193: nạp sẵn bộ đọc chữ 1 lần (dùng chung cho tự đọc và nút chụp) */
+function warmTess(){
+  if(qs.tess)return Promise.resolve(qs.tess);
+  if(qs.tessP)return qs.tessP;
+  qs.tessP=(async function(){
+   await loadTess();
+   var w=await Tesseract.createWorker('eng');
+   try{await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789NSXHDnsxhd:/.- '})}catch(e){}
+   qs.tess=w;return w})();
+  qs.tessP.catch(function(){qs.tessP=null});
+  return qs.tessP}
+/* NSX không thể ở tương lai (chỉ chừa 3 ngày), và không cũ quá ~3 năm -> loại ngày HSD / số lô đọc nhầm */
+function plausible(n){if(!n)return false;var d=dn(n)-dn(today());return d<=3&&d>=-1100}
+/* Chấp nhận ngay khi: hộp có cả NSX+HSD và HSD đúng bằng NSX + hạn dùng đã cài; hoặc 2 lần đọc gần nhau cho cùng NSX */
+function dateOk(d,hist,name){
+  if(name&&d.hsd){var m=hsdM(name);if(Math.abs(Date.parse(addM(d.nsx,m))-Date.parse(d.hsd))<=2*864e5)return true}
+  var c=0;hist.forEach(function(x){if(x.nsx===d.nsx)c++});return c>=2}
 function prep(src,sx,sy,sw,sh,maxW){
  var sc=Math.min(2.5,maxW/sw),c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
  var x=c.getContext('2d');x.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
@@ -41135,10 +41146,10 @@ function digitDates(t){var out=[],m,re=/(\d{1,2})\s*[\/.\-: ]\s*(\d{1,2})\s*[\/.
  return out.sort(function(a,b){return a.i-b.i}).map(function(o){return o.d})}
 /* Quy ước in trên hộp: 2 dòng = NSX rồi đến HSD; chỉ 1 dòng = chỉ có NSX */
 function readOne(text){var t=fixOcr(text),ds=digitDates(t),n=null,h=null;
- if(ds.length>=2){n=ds[0];h=ds[1];if(n>h){var x=n;n=h;h=x}}
- else if(ds.length===1){n=ds[0]}
- else{var r=parseQR(t);n=r.nsx;h=r.hsd}
- return{nsx:n,hsd:h,text:text}}
+  if(ds.length>=2){n=ds[0];h=ds[1]}
+  else if(ds.length===1){n=ds[0]}
+  else{var r=parseQR(t);n=r.nsx;h=r.hsd}
+  return{nsx:n,hsd:h,text:text}}
 function readDates(texts){var arr=[].concat(texts),best=null,sc=-1;
  arr.forEach(function(t){var r=readOne(t),k=(r.nsx?1:0)+(r.hsd?1:0);if(k>sc){sc=k;best=r}});
  if(best)best.text=arr.join(' | ');return best||{nsx:null,hsd:null,text:''}}
@@ -41147,64 +41158,76 @@ function cropFrame(v,maxW){
  return prep(v,W*.03,H*y0,W*.94,H*fh,maxW)}
 window.vqGrabDate=function(){
  var v=document.querySelector('#vq-reader video');if(!v||!v.videoWidth){toast('Camera chưa sẵn sàng','warning');return}
- doOcr(cropFrame(v,1800))};
+ doOcr(cropFrame(v,1400))};
 /* ----- Tự đọc ngày liên tục (không cần bấm chụp) ----- */
 async function ocrOne(canvas,k){
- await loadTess();
- if(!qs.tess)qs.tess=await Tesseract.createWorker('eng');
- try{await qs.tess.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789NSXHDnsxhd:/.- '})}catch(e){}
- var cv=k===0?canvas:variant(canvas,k===1?'inv':'bin');
- var r=await qs.tess.recognize(cv);return r.data.text||''}
+  var w=await warmTess();
+  var cv=k===0?canvas:variant(canvas,k===1?'inv':'bin');
+  var r;try{r=await w.recognize(cv,{},{text:true})}catch(e){r=await w.recognize(cv)}
+  return(r&&r.data&&r.data.text)||''}
 function autoDates(text){
- var ds=digitDates(fixOcr(text)).filter(function(d){var y=+d.slice(0,4);return y>=2023&&y<=2035});
- if(!ds.length)return null;
- var n=ds[0],h=ds.length>1?ds[1]:null;if(h&&n>h){var x=n;n=h;h=x}
- return{nsx:n,hsd:h,text:text}}
+  var all=digitDates(fixOcr(text)),i=-1,k;
+  for(k=0;k<all.length;k++)if(plausible(all[k])){i=k;break}
+  if(i<0)return null;
+  return{nsx:all[i],hsd:all[i+1]||null,text:text}}
 function autoStart(){if(qs.autoTok)return;var tok=Date.now();qs.autoTok=tok;qs.autoPrev='';qs.autoK=0;qs.autoLastKey='';autoRun(tok)}
 function autoStop(){qs.autoTok=0}
 async function autoRun(tok){
- var first=!qs.tess;
- if(first)$('vq-pstat').textContent='⏳ Đang tải bộ đọc chữ…';
- while(qs.autoTok===tok){
-  await new Promise(function(r){setTimeout(r,300)});
-  if(qs.autoTok!==tok)break;
-  if(!D||!qs.sc||qs.mode!=='date')break;
-  if(Date.now()<(qs.autoHold||0)||$('vq-dconf').classList.contains('on'))continue;
-  var v=document.querySelector('#vq-reader video');if(!v||!v.videoWidth)continue;
-  try{
-   var c=cropFrame(v,1300);qs.autoK=((qs.autoK||0)+1)%3;
-   var t=await ocrOne(c,qs.autoK);
-   if(first){first=false;if(qs.autoTok===tok)$('vq-pstat').textContent=''}
-   if(qs.autoTok!==tok||qs.mode!=='date')break;
-   var d=autoDates(t);
-   if(!d){qs.autoPrev='';continue}
-   var key=(d.nsx||'')+'|'+(d.hsd||'');
-   if(key===qs.autoLastKey&&Date.now()<(qs.autoLastAt||0)+20000)continue;
-   if(key!==qs.autoPrev){qs.autoPrev=key;continue}
-   qs.autoPrev='';qs.autoLastKey=key;qs.autoLastAt=Date.now();
-   if(qs.dateFor){applyDate(qs.dateFor,d.nsx,d.hsd,true);break}
-   showDconf(c,d);
-  }catch(e){
-   $('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Dùng nút chụp bên dưới hoặc nhập NSX tay.';
-   break}
- }
- if(qs.autoTok===tok)qs.autoTok=0}
+  var first=!qs.tess;
+  if(first&&qs.autoTok===tok)$('vq-pstat').textContent='⏳ Đang tải bộ đọc chữ… (chỉ lần đầu)';
+  try{await warmTess()}catch(e){
+   if(qs.autoTok===tok){$('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Dùng nút chụp bên dưới hoặc nhập NSX tay.';qs.autoTok=0}
+   return}
+  if(first&&qs.autoTok===tok)$('vq-pstat').textContent='';
+  var miss=0,hist=[];
+  while(qs.autoTok===tok){
+   await new Promise(function(r){setTimeout(r,60)});
+   if(qs.autoTok!==tok)break;
+   if(!D||!qs.sc||qs.mode!=='date')break;
+   if(Date.now()<(qs.autoHold||0)||$('vq-dconf').classList.contains('on')){hist=[];continue}
+   var v=document.querySelector('#vq-reader video');if(!v||!v.videoWidth)continue;
+   try{
+    var c=cropFrame(v,1000),name=qs.dateFor;
+    var t=await ocrOne(c,Math.floor(miss/2)%3);
+    if(qs.autoTok!==tok||qs.mode!=='date')break;
+    var d=autoDates(t);
+    if(!d){miss++;continue}
+    if(qs.dateFor!==name){hist=[];continue}
+    hist.push(d);if(hist.length>4)hist.shift();
+    if(!dateOk(d,hist,name))continue;
+    if(name){applyDate(name,d.nsx,d.hsd,true);break}
+    var key=d.nsx+'|'+(d.hsd||'');
+    if(key===qs.autoLastKey&&Date.now()<(qs.autoLastAt||0)+20000)continue;
+    qs.autoLastKey=key;qs.autoLastAt=Date.now();hist=[];
+    showDconf(c,d);
+   }catch(e){
+    $('vq-pstat').textContent='Không đọc được chữ — dùng nút chụp bên dưới hoặc nhập NSX tay.';
+    break}
+  }
+  if(qs.autoTok===tok)qs.autoTok=0}
 async function doOcr(c){
- $('vq-pstat').textContent='⏳ Đang đọc chữ… (lần đầu tải bộ đọc ~ vài giây)';
- var txt='';try{txt=await ocr(c)}catch(e){$('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Hãy nhập NSX tay.';toast('Cần mạng để đọc chữ','warning');return}
- var d=readDates(txt);$('vq-pstat').textContent=d.nsx||d.hsd?'Đã đọc xong — kiểm tra lại ngày bên dưới.':'Chưa đọc được ngày — chụp gần/nét hơn, hoặc nhập tay bên dưới.';
- showDconf(c,d)}
+  $('vq-pstat').textContent='⏳ Đang đọc chữ…';
+  var texts=[],d=null;
+  try{
+   await warmTess();
+   for(var k=0;k<3;k++){var t=await ocrOne(c,k);texts.push(t);var x=autoDates(t);if(x){d=x;break}}
+  }catch(e){$('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Hãy nhập NSX tay.';toast('Cần mạng để đọc chữ','warning');return}
+  var name=qs.dateFor;
+  if(d&&name){$('vq-pstat').textContent='';applyDate(name,d.nsx,d.hsd,true);return}
+  if(!d)d=readDates(texts);
+  $('vq-pstat').textContent=d.nsx||d.hsd?'Đã đọc xong — kiểm tra lại ngày bên dưới.':'Chưa đọc được ngày — chụp gần/nét hơn, hoặc nhập tay bên dưới.';
+  showDconf(c,d)}
 function showDconf(c,d){
  if(!D)return;
  $('vq-dimg').src=c.toDataURL('image/jpeg',.8);$('vq-draw').textContent='Chữ đọc được: '+(d.text||'').replace(/\s+/g,' ').trim().slice(0,160);
  $('vq-dN').value=d.nsx?fy(d.nsx):'';$('vq-dH').value=d.hsd?fy(d.hsd):'';
- $('vq-dSel').innerHTML=allProds().map(function(p){return'<option value="'+esc(p.name)+'"'+(p.name===qs.dateFor?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
+ $('vq-dSel').innerHTML=allProds().map(function(p){return'<option value="'+esc(p.name)+'"'+(p.name===(qs.dateFor||qs.lastName)?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
  $('vq-dconf').classList.add('on');$('vq-dconf').scrollIntoView({block:'center',behavior:'smooth'});beep(!(d.nsx||d.hsd))}
 window.vqDCancel=function(){qs.autoHold=Date.now()+2500;qs.autoPrev='';$('vq-dconf').classList.remove('on')};
 function closeScan(name){
  setTimeout(function(){
   var p=window.vqStop();qs.reopen=true;qs.mode='code';
-  setTimeout(function(){var e=cardEl(name);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},250)},900)}
+  setTimeout(function(){var e=cardEl(name);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},250)},450)}
 function applyDate(name,n,h,auto){
  var m=hsdM(name);if(!n&&h)n=addM(h,-m);
  var v=D.v[name]=D.v[name]||{};v.scanned=true;v.nsx=n;v.nA=false;v.qr=false;v.ocr=true;D.dirty=true;draftSched();
