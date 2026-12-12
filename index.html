@@ -5216,7 +5216,7 @@ document.addEventListener('DOMContentLoaded', function () {
                  mới rộng rãi hơn cho Tên SP/SL/Giá, Ghi chú thu gọn lại, cuộn ngang để luôn
                  xem được Thành tiền + nút xoá thay vì bị che mất. -->
             <div id="sell-cart-container" class="bg-white dark:bg-slate-900 p-2 md:p-4 rounded-2xl shadow-sm border-4 border-blue-400 h-48 md:h-auto md:flex-1 overflow-y-auto overflow-x-auto" style="border-width:4px;border-style:solid;border-color:#60a5fa;">
-                <div id="sell-nsx-bar" style="display:none"><b class="sn-t">🛒 Giỏ hàng <span id="sell-nsx-cnt" class="sn-c"></span></b><span class="sn-dc">📅 Date chung <input id="sell-nsx-all" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" oninput="nsxFmt(this)" onchange="setSellNsxAll(this.value)"><button type="button" class="sn-ap" onclick="setSellNsxAll(document.getElementById('sell-nsx-all').value)">Áp dụng</button><button type="button" class="sn-cl" title="Xoá Date chung" onclick="clearSellNsxAll()">✕</button></span></div>
+                <div id="sell-nsx-bar" style="display:none"><b class="sn-t">🛒 Giỏ hàng <span id="sell-nsx-cnt" class="sn-c"></span></b><span class="sn-dc">📅 Date chung <span class="nsx-w"><input id="sell-nsx-all" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" oninput="nsxFmt(this)" onchange="setSellNsxAll(this.value)"><span class="nsx-cal" role="button" title="Chọn ngày từ lịch" onclick="nsxCal(this)">📅</span></span><button type="button" class="sn-ap" onclick="setSellNsxAll(document.getElementById('sell-nsx-all').value)">Áp dụng</button><button type="button" class="sn-cl" title="Xoá Date chung" onclick="clearSellNsxAll()">✕</button></span></div>
                 <table class="w-full text-xs border-collapse table-fixed md:table-auto min-w-[540px] md:min-w-0">
                     <thead class="bg-gray-50 dark:bg-slate-800 border-b border-gray-300 dark:border-slate-700 sticky top-0">
                         <tr>
@@ -17017,7 +17017,7 @@ function renderSellCart() {
                     ? 'bg-amber-50 dark:bg-amber-500/10'
                     : (index % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800/70');
         const c = accentColors[index % accentColors.length];
-        return "\n    <tr class=\"" + rowBg + " border-b-2 border-gray-200 dark:border-slate-700 " + c.l + " border-l-4 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors\">\n        <td class=\"p-2 w-[120px] md:w-1/4\">\n            <div class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-left font-bold break-words text-[11px] p-1.5\">" + (i.returnLine ? '↩ Trả hàng: ' : (i.isShipping ? '🚚 ' : '')) + "" + escapeHtml(i.name == null ? '' : i.name) + "</div>" + "\n        </td>\n        \n        <td class=\"p-2 w-[100px] md:w-[112px]\">" + ((i.returnLine || i.isShipping) ? '<div class="w-full text-center text-[10px] font-bold text-gray-400 p-1.5">-</div>' : '<input type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" title="Date in trên hàng (không bắt buộc)" class="sell-nsx' + (i.nsx ? ' v' : '') + ((i.nsx && i.nsxM) ? ' own' : '') + '" data-i="' + index + '" value="' + window.nsxVn(i.nsx) + '" oninput="nsxFmt(this)" onchange="setSellNsx(' + index + ',this.value)">') + "\n        </td>\n        \n        <td class=\"p-2 w-[60px] md:w-[50px]\">" +
+        return "\n    <tr class=\"" + rowBg + " border-b-2 border-gray-200 dark:border-slate-700 " + c.l + " border-l-4 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors\">\n        <td class=\"p-2 w-[120px] md:w-1/4\">\n            <div class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-left font-bold break-words text-[11px] p-1.5\">" + (i.returnLine ? '↩ Trả hàng: ' : (i.isShipping ? '🚚 ' : '')) + "" + escapeHtml(i.name == null ? '' : i.name) + "</div>" + "\n        </td>\n        \n        <td class=\"p-2 w-[100px] md:w-[112px]\">" + ((i.returnLine || i.isShipping) ? '<div class="w-full text-center text-[10px] font-bold text-gray-400 p-1.5">-</div>' : '<span class="nsx-w"><input type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" title="Date in trên hàng (không bắt buộc)" class="sell-nsx' + (i.nsx ? ' v' : '') + ((i.nsx && i.nsxM) ? ' own' : '') + '" data-i="' + index + '" value="' + window.nsxVn(i.nsx) + '" oninput="nsxFmt(this)" onchange="setSellNsx(' + index + ',this.value)">' + '<span class="nsx-cal" role="button" title="Chọn ngày từ lịch" onclick="nsxCal(this)">📅</span></span>') + "\n        </td>\n        \n        <td class=\"p-2 w-[60px] md:w-[50px]\">" +
             (i.returnLine ? ("<input type=\"number\" value=\"" + Math.abs(i.qty) + "\" step=\"any\" title=\"Số lượng khách trả\" class=\"w-full border border-rose-300 bg-rose-50 dark:bg-slate-950 dark:text-white rounded-lg text-center font-bold text-xs p-1.5 outline-none\" onchange=\"updateCartItem(" + index + ", 'qty', this.value)\">") : i.isShipping
                 ? "<div class=\"w-full text-center text-[10px] font-bold text-gray-400 p-1.5\">-</div>" : "<input type=\"number\" value=\"" + i.qty + "\" step=\"any\" class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-center font-bold text-xs p-1.5 focus:ring-2 focus:ring-blue-400 outline-none\" \n                   onchange=\"updateCartItem(" + index + ", 'qty', this.value)\">") + "\n        </td>\n        \n        <td class=\"p-2 w-[90px] md:w-[70px]\">" +
             (i.dateSwap
@@ -38572,7 +38572,7 @@ function tbRow(o,x,i,inv,stp){
  var cnt=xs.filter(function(e){return Number(e.q)>0}).length,xb=(inv||!eX)?'':'<button type="button" class="ao-xb'+(cnt>0?' on':'')+'" title="Đổi date / Trả hàng" onclick="aoXtog('+i+',this)"><i>⇄</i>'+(cnt>0?'<em>'+cnt+'</em>':'')+'</button>';
  return'<tr class="'+rowCls(x)+(xOpen(i,inv,xs)?' ao-open':'')+'"><td class="ao-nm2" onclick="aoXtog('+i+',this)"><span class="ao-nmt">'+esc(x.name)+(function(){var sk=(window.currentStockMap||{})[x.name],bad=!inv&&sk!=null&&d+swQ(x)>Number(sk);return'<span class="ao-warn" id="ao-sw'+i+'" title="Tồn kho hiện tại: '+(sk==null?'':sk)+'"'+(bad?'':' style="display:none"')+'>(Tồn '+(sk==null?'':sk)+')</span>'})()+'</span><small class="ao-mi">('+esc(x.unit||p.unit||'Cái')+')</small><span class="ao-sb">Đặt <b>'+x.qty+'</b> '+esc(x.unit||p.unit||'Cái')+' · <span id="ao-pp'+i+'">'+(pt==='retail'?'Lẻ':'Sỉ')+' '+Number(x.price).toLocaleString('vi-VN')+'</span></span></td><td data-l="ĐVT"><span class="ao-bx">'+esc(x.unit||p.unit||'Cái')+'</span></td><td data-l="SL đặt" class="c"><span class="ao-bx">'+x.qty+'</span></td>'+
  '<td data-l="SL giao"><div class="ao-stp2"><button type="button" class="ao-sbtn" onclick="aoStep('+i+',-1)"'+dis(eD)+'>−</button><input class="ao-tq" type="number" step="any" inputmode="decimal" min="0" max="'+x.qty+'" value="'+d+'" oninput="aoTb('+i+',\'dq\',this)"'+dis(eD)+'><button type="button" class="ao-sbtn" onclick="aoStep('+i+',1)"'+dis(eD)+'>+</button></div></td>'+
-'<td data-l="Date" class="ao-dtc"><input class="ao-nsxi'+(x.nsx?' v':'')+((x.nsx&&x.nm)?' own':'')+'" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" title="Date in trên hàng (không bắt buộc)" value="'+nsxVn(x.nsx)+'" oninput="nsxFmt(this)" onchange="aoNsx('+i+',this)"'+dis(eD)+'></td>'+
+'<td data-l="Date" class="ao-dtc"><span class="nsx-w"><input class="ao-nsxi'+(x.nsx?' v':'')+((x.nsx&&x.nm)?' own':'')+'" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" title="Date in trên hàng (không bắt buộc)" value="'+nsxVn(x.nsx)+'" oninput="nsxFmt(this)" onchange="aoNsx('+i+',this)"'+dis(eD)+'><span class="nsx-cal" role="button" title="Chọn ngày từ lịch" onclick="nsxCal(this)">📅</span></span></td>'+
  '<td data-l="Đơn giá" class="wide2"><div class="ao-pr" data-dat="Đặt '+x.qty+' '+esc(x.unit||p.unit||'Cái')+'"><button type="button" class="ao-ptb'+(pt==='retail'?' le':'')+'" onclick="aoPt('+i+',this)"'+dis(eP)+'>'+(pt==='retail'?'Lẻ':'Sỉ')+' ⇅</button><select class="ao-ps" onchange="aoTb('+i+',\'pt\',this)"'+dis(eP)+'>'+opt('wholesale','Sỉ',pt)+opt('retail','Lẻ',pt)+'</select><input class="ao-tp" type="text" inputmode="numeric" value="'+aoFmt(x.price)+'" oninput="aoTb('+i+',\'price\',this)" onfocus="aoPf(this)" onblur="aoPb(this)"'+dis(eP)+'></div>'+xb+'</td>'+
  '<td data-l="Thành tiền" class="r wide2"><b id="ao-tt'+i+'">'+money(lineSum(x))+'</b>'+(inv?'':'<button type="button" class="ao-xt" title="Đổi date / Trả hàng" onclick="aoXtog('+i+',this)">⇄</button>')+'</td>'+
  '<td data-l="Đổi date / Đổi trả" class="wide2">'+xm+'</td></tr>';
@@ -38663,7 +38663,7 @@ window.aoView=function(id){
  var hv=(o.history||[]).filter(function(h){return /^(Đã giao - |Tạo phiếu bán|Phiếu bán hàng|Trạng thái: .*→ Đã giao)/.test(h.act||'')});
  var h='<div class="ao-h"><div><span class="ao-code">'+esc(o.code)+'</span> <b style="font-size:17px">'+esc(o.customerName)+'</b><div class="ao-sub">'+(o.address?'📍 '+esc(o.address)+' · ':'')+(o.phone?'<a href="tel:'+esc(o.phone)+'">📞 '+esc(o.phone)+'</a> · ':'')+dts(o,' → ')+late(o)+'</div></div><span class="ao-pill s-'+st[1]+'">'+st[0]+'</span></div>'+
  (stp==='delivered'&&!inv?doneHtml(o):'')+tlHtml(o)+'<div class="ao-sub">'+(stp==='delivered'&&o.deliveredDate?'✅ Giao ngày '+vd(o.deliveredDate)+(inv?' · 🧾 đã lập phiếu bán':'')+' · ':'')+(stp==='cancelled'?'Đơn đã huỷ':(stp==='delivered'&&!inv?'<a href="#" class="ao-cx" onclick="aoSt(\''+id+'\',\'pending\');return false">Mở lại (về Chờ giao)</a> · ':''))+'</div>'+
- (!inv&&stp==='pending'?'<div class="ao-tools"><button class="ao-chip" onclick="aoFull()">✓ Giao đủ tất cả</button><button class="ao-chip" onclick="aoFullSave(\''+id+'\')">⚡ Giao đủ &amp; Lưu</button>'+aoPallH()+'<span class="ao-dcw">📅 Date chung <input id="ao-dc" class="ao-nsxi'+(window.__aoDcIso?' v':'')+'" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" value="'+nsxVn(window.__aoDcIso)+'" oninput="nsxFmt(this)" onchange="aoNsxAll(this)"><button type="button" class="ao-dap" onclick="aoNsxAll(document.getElementById(\'ao-dc\'))">Áp dụng</button><button type="button" class="ao-dcl" title="Xoá Date chung" onclick="aoNsxClr()">✕</button></span></div><div class="ao-dhint"><span class="ao-hl">Nhập SL khách lấy thực tế, SL đổi/trả (nếu có) rồi bấm Lưu - đơn tự chuyển sang Đã giao.</span><b id="ao-dcnt">'+aoDcnt()+'</b></div>':'')+
+ (!inv&&stp==='pending'?'<div class="ao-tools"><button class="ao-chip" onclick="aoFull()">✓ Giao đủ tất cả</button><button class="ao-chip" onclick="aoFullSave(\''+id+'\')">⚡ Giao đủ &amp; Lưu</button>'+aoPallH()+'<span class="ao-dcw">📅 Date chung <span class="nsx-w"><input id="ao-dc" class="ao-nsxi'+(window.__aoDcIso?' v':'')+'" type="text" inputmode="numeric" maxlength="10" placeholder="ddmmyyyy" value="'+nsxVn(window.__aoDcIso)+'" oninput="nsxFmt(this)" onchange="aoNsxAll(this)"><span class="nsx-cal" role="button" title="Chọn ngày từ lịch" onclick="nsxCal(this)">📅</span></span><button type="button" class="ao-dap" onclick="aoNsxAll(document.getElementById(\'ao-dc\'))">Áp dụng</button><button type="button" class="ao-dcl" title="Xoá Date chung" onclick="aoNsxClr()">✕</button></span></div><div class="ao-dhint"><span class="ao-hl">Nhập SL khách lấy thực tế, SL đổi/trả (nếu có) rồi bấm Lưu - đơn tự chuyển sang Đã giao.</span><b id="ao-dcnt">'+aoDcnt()+'</b></div>':'')+
  '<div class="ao-twrap"><table class="ao-gt"><tr><th>Tên SP</th><th>ĐVT</th><th class="c">SL đặt</th><th>SL giao</th><th class="dh">📅 Date</th><th>Đơn giá</th><th class="r">Thành tiền</th><th><div class="ao-xh"><span>SL đổi/trả</span><span>Ghi chú</span></div></th></tr>'+drv.map(function(x,i){return tbRow(o,x,i,inv,stp)}).join('')+'</table></div>'+
  (o.note?'<div class="ao-sub">📝 '+esc(o.note)+'</div>':'')+
  (rt.length?'<div class="ao-sub"><b>Đã trả/đổi:</b> '+rt.map(function(r){return(r.kind==='swap'?'🔄 ':'↩ ')+esc(r.item)+' ×'+r.qty+' ('+vd(r.date)+') <a href="#" onclick="aoDelRet(\''+id+'\',\''+r.id+'\');return false" style="color:#dc2626">xoá</a>'}).join(' · ')+'</div>':'')+
@@ -39916,6 +39916,21 @@ html.dark #vs-sheet .vs-pc.vq-flash{background:#052e1b}
 #vs-sheet #vq-dRow{margin-top:4px}
 #vs-sheet #vq-dRow .vq-btn{height:36px;font-size:12.5px;border-radius:10px}
 #vs-sheet .vq-prow{margin-top:4px}
+/* V186: gọn hơn, báo kết quả rõ */
+#vs-sheet #vq-rwrap{height:var(--vqh,130px)}
+#vs-sheet #vq-panel{padding:5px;margin-bottom:4px}
+#vs-sheet .vq-phd{margin-bottom:4px}
+#vs-sheet .vq-seg button{height:30px}
+#vs-sheet .vq-prow label{font-size:11.5px}
+#vs-sheet #vq-dRow .vq-btn{height:32px;font-size:12px}
+#vs-sheet.vq-live #vs-cycrow,#vs-sheet.vq-live .vs-cr{display:none!important}
+#vs-sheet #vq-last{padding:5px 9px;margin-bottom:4px;font-size:12.5px;line-height:1.35}
+#vs-sheet #vq-last .vq-dt{font-size:11.5px;padding:0 6px;margin:1px 3px 0 0}
+#vs-sheet #vq-last .vq-hint{display:none}
+#vs-sheet #vq-ov{left:8px;right:8px;top:50%;bottom:auto;transform:translateY(-50%);font-size:15px;padding:10px 12px;z-index:8}
+#vs-sheet #vq-rwrap[data-f]::after{content:"";position:absolute;inset:0;border:5px solid #22c55e;border-radius:10px;pointer-events:none;z-index:7}
+#vs-sheet #vq-rwrap[data-f="warn"]::after{border-color:#f59e0b}
+#vs-sheet #vq-rwrap[data-f="bad"]::after{border-color:#dc2626}
 </style>
 <script id="pm-v124-visit-js">
 (function(){
@@ -40931,7 +40946,7 @@ function opt(id){var e=$(id);return !e||e.checked}
 function beep(bad){if(!opt('vq-optBeep'))return;try{navigator.vibrate&&navigator.vibrate(bad?[60,40,60]:35)}catch(e){}
  try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=bad?260:900;o.connect(g);g.connect(a.destination);g.gain.value=.08;o.start();setTimeout(function(){o.stop();a.close()},bad?200:90)}catch(e){}}
 function cardEl(name){var a=document.querySelectorAll('#vs-prods .vs-pc');for(var i=0;i<a.length;i++)if(a[i].getAttribute('data-n')===name)return a[i];return null}
-var ovT=null;function ov(m,c){var e=$('vq-ov');if(!e||!qs.sc)return;e.className='on '+(c||'ok');e.textContent=m;clearTimeout(ovT);ovT=setTimeout(function(){e.className=''},3200)}
+var ovT=null;function ov(m,c){var e=$('vq-ov');if(!e||!qs.sc)return;var w=$('vq-rwrap');e.className='on '+(c||'ok');e.textContent=m;if(w)w.setAttribute('data-f',c||'ok');clearTimeout(ovT);ovT=setTimeout(function(){e.className='';if(w)w.removeAttribute('data-f')},2000)}
 function showLast(cls,h){var L=$('vq-last');if(!L)return;L.className=cls||'';L.innerHTML=h||''}
 function showCard(name,center){
  var el=cardEl(name);if(!el)return null;
@@ -40955,15 +40970,18 @@ function qApply(raw,forced){
  var el=showCard(name,false);
  var h='<b>✅ '+esc(name)+'</b><br>',cls='ok';
  if(nsx)h+='<span class="vq-dt">NSX '+fd(nsx)+(der==='nsx'?' (suy ra)':'')+'</span>';
- if(hsd)h+='<span class="vq-dt">HSD '+fd(hsd)+(der==='hsd'?' (tự tính '+m+' tháng)':'')+'</span>';
+  
  if(r.lot)h+='<span class="vq-dt">Lô '+esc(r.lot)+'</span>';
- if(!nsx&&!hsd){cls='warn';h+='<span class="vq-dt" style="border-color:#fcd34d">Mã này không chứa ngày</span><div class="vq-act"><button type="button" class="vq-btn vq-scan" onclick="vqOpenDate()">📅 Đọc ngày in trên hộp</button> <span style="font-size:12px;font-weight:700">hoặc nhập NSX tay</span></div>'}
+ var goDate=false;
+ if(!nsx&&!hsd&&qs.sc){cls='ok';goDate=true;h+='<span class="vq-dt">📅 chờ đọc ngày in…</span>'}
+ else if(!nsx&&!hsd){cls='warn';h+='<span class="vq-dt" style="border-color:#fcd34d">Mã này không chứa ngày</span><div class="vq-act"><button type="button" class="vq-btn vq-scan" onclick="vqOpenDate()">📅 Đọc ngày in trên hộp</button> <span style="font-size:12px;font-weight:700">hoặc nhập NSX tay</span></div>'}
  else{
   if(r.nsx&&r.hsd&&addM(r.nsx,m)!==r.hsd)h+='<br><i style="font-size:12px">HSD trên mã khác cài đặt '+m+' tháng — phiếu tính cảnh báo theo NSX và cài đặt hiện có.</i>';
   if(oldN&&oldN!==v.nsx)h+='<br><i style="font-size:12px">NSX trước đó: '+fd(oldN)+' → đã đổi theo mã vừa quét</i>';
   h+='<span class="vq-hint">→ Nhập số lượng TỒN ở thẻ bên dưới</span>'}
- showLast(cls,h);ov(nsx?('✅ '+name+' · NSX '+fd(nsx)):('⚠️ '+name+' — mã không chứa ngày'),nsx?'ok':'warn');beep();
- if(nsx&&opt('vq-optFocus')&&el){var inp=el.querySelector('[data-k="stock"]');if(inp)setTimeout(function(){inp.focus();inp.select&&inp.select()},350)}
+ showLast(cls,h);ov(nsx?('✅ '+name+' · NSX '+fd(nsx)):(goDate?('✅ '+name+' → quét ngày in'):('⚠️ '+name+' — mã không chứa ngày')),(nsx||goDate)?'ok':'warn');beep();
+ if(goDate)setMode('date');
+ if(nsx&&opt('vq-optFocus')&&el){var inp=el.querySelector('[data-k="stock"]');if(inp)setTimeout(function(){inp.focus();inp.select&&inp.select()},350);if(qs.sc)closeScan(name)}
 }
 function qUnknown(r,cands){
  qs.unk=r;$('vq-unkRaw').textContent=r.raw.slice(0,300);
@@ -40994,8 +41012,8 @@ window.vqToggle=async function(){
  if(qs.sc)return window.vqStop();
  if(typeof Html5Qrcode==='undefined'){toast('Chưa tải được thư viện quét (cần mạng)','warning');return}
  var P2=$('vq-panel'),B=$('vq-bscan');
- P2.classList.add('on');B.classList.add('on');B.textContent='⏹ Đóng';
- var rw=$('vq-rwrap'),CH=150;rw.style.setProperty('--vqh',CH+'px');
+ P2.classList.add('on');B.classList.add('on');B.textContent='⏹ Đóng';$('vs-sheet').classList.add('vq-live');
+ var rw=$('vq-rwrap'),CH=130;rw.style.setProperty('--vqh',CH+'px');
  var F=window.Html5QrcodeSupportedFormats,fm=F?[F.QR_CODE,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF,F.DATA_MATRIX].filter(function(x){return x!=null}):null;
  var cfg={useBarCodeDetectorIfSupported:true};if(fm&&fm.length)cfg.formatsToSupport=fm;
  var sc=new Html5Qrcode('vq-reader',cfg);qs.sc=sc;
@@ -41009,7 +41027,7 @@ window.vqToggle=async function(){
 };
 window.vqStop=async function(){
  var s=qs.sc;qs.sc=null;qs.autoTok=0;
- var p=$('vq-panel');if(p)p.classList.remove('on');
+ var p=$('vq-panel');if(p)p.classList.remove('on');var sh=$('vs-sheet');if(sh)sh.classList.remove('vq-live');
  var b=$('vq-bscan');if(b){b.classList.remove('on');b.textContent='📷 Quét QR'}
  try{if(s){await s.stop();s.clear()}}catch(e){}};
 window.__vqStop=window.vqStop;
@@ -41096,7 +41114,7 @@ function autoDates(text){
  if(!ds.length)return null;
  var n=ds[0],h=ds.length>1?ds[1]:null;if(h&&n>h){var x=n;n=h;h=x}
  return{nsx:n,hsd:h,text:text}}
-function autoStart(){if(qs.autoTok)return;var tok=Date.now();qs.autoTok=tok;qs.autoPrev='';qs.autoK=0;autoRun(tok)}
+function autoStart(){if(qs.autoTok)return;var tok=Date.now();qs.autoTok=tok;qs.autoPrev='';qs.autoK=0;qs.autoLastKey='';autoRun(tok)}
 function autoStop(){qs.autoTok=0}
 async function autoRun(tok){
  var first=!qs.tess;
@@ -41118,6 +41136,7 @@ async function autoRun(tok){
    if(key===qs.autoLastKey&&Date.now()<(qs.autoLastAt||0)+20000)continue;
    if(key!==qs.autoPrev){qs.autoPrev=key;continue}
    qs.autoPrev='';qs.autoLastKey=key;qs.autoLastAt=Date.now();
+   if(qs.dateFor){applyDate(qs.dateFor,d.nsx,d.hsd,true);break}
    showDconf(c,d);
   }catch(e){
    $('vq-pstat').textContent='Không tải được bộ đọc chữ (cần mạng). Dùng nút chụp bên dưới hoặc nhập NSX tay.';
@@ -41136,20 +41155,29 @@ function showDconf(c,d){
  $('vq-dSel').innerHTML=allProds().map(function(p){return'<option value="'+esc(p.name)+'"'+(p.name===qs.dateFor?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
  $('vq-dconf').classList.add('on');$('vq-dconf').scrollIntoView({block:'center',behavior:'smooth'});beep(!(d.nsx||d.hsd))}
 window.vqDCancel=function(){qs.autoHold=Date.now()+2500;qs.autoPrev='';$('vq-dconf').classList.remove('on')};
+function closeScan(name){
+ setTimeout(function(){
+  var p=window.vqStop();
+  setTimeout(function(){var e=cardEl(name);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},250)},900)}
+function applyDate(name,n,h,auto){
+ var m=hsdM(name);if(!n&&h)n=addM(h,-m);
+ var v=D.v[name]=D.v[name]||{};v.scanned=true;v.nsx=n;v.nA=false;v.qr=false;v.ocr=true;D.dirty=true;draftSched();
+ qs.dateFor=auto?null:name;qs.lastName=name;
+ D.sel=null;D.q='';var qe=$('vs-pq');if(qe)qe.value='';
+ touchP(name);qs.autoHold=Date.now()+1500;qs.autoPrev='';qs.autoLastKey='';$('vq-dconf').classList.remove('on');renderProds();
+ var el=showCard(name,auto?false:true);
+ var hh=h||addM(n,m);
+ showLast('ok','<b>✅ '+esc(name)+'</b> <span class="vq-dt">NSX '+fd(n)+'</span>');
+ ov('✅ '+name+' · NSX '+fd(n),'ok');beep();
+ if(auto&&qs.sc){if(opt('vq-optFocus'))closeScan(name);else setMode('code')}
+ if(opt('vq-optFocus')&&el){var inp=el.querySelector('[data-k="stock"]');if(inp)setTimeout(function(){inp.focus();inp.select&&inp.select()},350)}}
 window.vqDOk=function(){
  if(!D)return;
  var n=qDate($('vq-dN').value),h=qDate($('vq-dH').value),name=$('vq-dSel').value;
  if(!name){toast('Hãy chọn sản phẩm','warning');return}
  if(!n&&!h){toast('Hãy nhập ít nhất 1 ngày (ddmmyyyy)','warning');return}
  if(n&&h&&n>h){var t=n;n=h;h=t}
- var m=hsdM(name);if(!n&&h)n=addM(h,-m);
- var v=D.v[name]=D.v[name]||{};v.scanned=true;v.nsx=n;v.nA=false;v.qr=false;v.ocr=true;D.dirty=true;draftSched();
- qs.dateFor=name;qs.lastName=name;
- D.sel=null;D.q='';var qe=$('vs-pq');if(qe)qe.value='';
- touchP(name);qs.autoHold=Date.now()+3000;qs.autoPrev='';$('vq-dconf').classList.remove('on');renderProds();
- var el=showCard(name,true);
- showLast('ok','<b>✅ '+esc(name)+'</b><br><span class="vq-dt">NSX '+fd(n)+'</span><span class="vq-dt">HSD '+fd(h||addM(n,m))+(h?'':' (tự tính '+m+' tháng)')+'</span><span class="vq-hint">→ Nhập số lượng TỒN ở thẻ bên dưới</span>');
- if(opt('vq-optFocus')&&el){var inp=el.querySelector('[data-k="stock"]');if(inp)setTimeout(function(){inp.focus();inp.select&&inp.select()},350)}};
+ applyDate(name,n,h,false)};
 })();
 /* ===== Khởi động ===== */
 build();
@@ -41912,5 +41940,112 @@ html.dark .ao-dhint{color:#94a3b8}html.dark .ao-dhint b{color:#c4b5fd}
     greet();
   }
   tick(); setInterval(tick,1000);
+})();
+</script>
+<style id="pm-v188-nsxcal-css">
+/* V188: biểu tượng lịch chọn nhanh ngày cho ô Date (giỏ hàng bán hàng + Đơn đặt ĐL) */
+.nsx-w{position:relative;display:block;min-width:0;width:100%}
+.nsx-cal{position:absolute;right:1px;top:1px;bottom:1px;width:19px;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;z-index:2;border-radius:6px}
+.nsx-cal:active{background:rgba(124,58,237,.22)}
+.nsx-w>input:disabled~.nsx-cal{display:none}
+/* giỏ hàng bán hàng */
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr > td:nth-child(2) .nsx-w>input.sell-nsx,#sell-cart-body#sell-cart-body .nsx-w>input.sell-nsx{width:100%!important;padding:0 20px 0 2px!important;font-size:11.5px!important}
+#sell-nsx-bar .nsx-w{width:112px}
+#sell-nsx-bar#sell-nsx-bar .nsx-w>input{width:100%;padding-right:20px!important}
+/* Đơn đặt ĐL */
+.ao-gt .ao-dtc .nsx-w{width:100%;max-width:124px;margin:0 auto}
+html body #ao-box#ao-box .ao-gt tr:not(:first-child) td:nth-child(5) .nsx-w>input.ao-nsxi,#ao-box#ao-box .ao-gt .ao-dtc .nsx-w>input.ao-nsxi{width:100%!important;max-width:none!important;padding:0 20px 0 2px!important;font-size:11.5px!important}
+@media (max-width:768px){#ao-box#ao-box .ao-gt tr:not(:first-child) td:nth-child(5) .nsx-w{width:98px;max-width:100%;margin:0}}
+.ao-dcw .nsx-w{width:112px}
+.ao-tools .ao-dcw .nsx-w{flex:1;width:auto}
+#ao-box#ao-box .ao-dcw .nsx-w>input.ao-nsxi{width:100%!important;padding:0 20px 0 3px!important}
+/* Lịch chọn ngày tự vẽ (gọn, bo góc) */
+#nsx-pop{position:fixed;z-index:2147483000;width:252px;box-sizing:border-box;padding:10px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 16px 36px -8px rgba(76,29,149,.38),0 4px 12px rgba(15,23,42,.12);font:600 12.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;display:none}
+#nsx-pop .npc-h{display:flex;align-items:center;gap:1px;margin-bottom:6px}
+#nsx-pop .npc-t{flex:1;text-align:center;font-weight:800;font-size:13px;color:#4c1d95}
+#nsx-pop .npc-b{width:26px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:9px;cursor:pointer;color:#6d28d9;font-weight:900;font-size:14px}
+#nsx-pop .npc-b:hover{background:#ede9fe}
+#nsx-pop .npc-w,#nsx-pop .npc-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#nsx-pop .npc-w span{font-size:10.5px;font-weight:800;color:#94a3b8;padding:3px 0}
+#nsx-pop .npc-w span:last-child{color:#f87171}
+#nsx-pop .npc-d{height:30px;display:flex;align-items:center;justify-content:center;border-radius:10px;cursor:pointer;font-size:12.5px}
+#nsx-pop .npc-d:hover{background:#ede9fe}
+#nsx-pop .npc-d.e{cursor:default;pointer-events:none}
+#nsx-pop .npc-d.o{color:#cbd5e1}
+#nsx-pop .npc-d.t{box-shadow:inset 0 0 0 1.5px #a78bfa;color:#6d28d9;font-weight:800}
+#nsx-pop .npc-d.s,#nsx-pop .npc-d.s:hover{background:#7c3aed;color:#fff;font-weight:800;box-shadow:none}
+#nsx-pop .npc-f{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9}
+#nsx-pop .npc-f span{cursor:pointer;font-weight:800;font-size:12px;padding:5px 12px;border-radius:10px}
+#nsx-pop .npc-f .x{color:#dc2626}#nsx-pop .npc-f .x:hover{background:#fef2f2}
+#nsx-pop .npc-f .n{color:#6d28d9}#nsx-pop .npc-f .n:hover{background:#ede9fe}
+html.dark #nsx-pop{background:#1e1b4b;color:#f1f5f9;border-color:#4c1d95}
+html.dark #nsx-pop .npc-t{color:#ddd6fe}
+html.dark #nsx-pop .npc-b,html.dark #nsx-pop .npc-f .n{color:#c4b5fd}
+html.dark #nsx-pop .npc-b:hover,html.dark #nsx-pop .npc-d:hover,html.dark #nsx-pop .npc-f .n:hover{background:#312e81}
+html.dark #nsx-pop .npc-d.o{color:#475569}
+html.dark #nsx-pop .npc-d.t{color:#c4b5fd}
+html.dark #nsx-pop .npc-f{border-color:#312e81}
+html.dark #nsx-pop .npc-f .x:hover{background:#450a0a}
+</style>
+<script id="pm-v188-nsxcal-js">
+(function(){
+ var pop=null,cur=null,vy=0,vm=0,sel='';
+ var P2=function(n){return('0'+n).slice(-2)};
+ var iso=function(y,m,d){return y+'-'+P2(m+1)+'-'+P2(d)};
+ var tIso=function(){var n=new Date();return iso(n.getFullYear(),n.getMonth(),n.getDate())};
+ function ensure(){
+  if(pop)return pop;
+  pop=document.createElement('div');pop.id='nsx-pop';
+  pop.addEventListener('click',onClick);
+  pop.addEventListener('mousedown',function(e){e.preventDefault()});
+  document.body.appendChild(pop);
+  document.addEventListener('pointerdown',function(e){if(pop.style.display==='block'&&!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('.nsx-cal')))close()},true);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  window.addEventListener('resize',close);
+  window.addEventListener('scroll',function(e){if(pop.style.display==='block'&&!pop.contains(e.target))close()},true);
+  return pop}
+ function close(){if(pop)pop.style.display='none';cur=null}
+ function render(){
+  var first=new Date(vy,vm,1),off=(first.getDay()+6)%7,t=tIso(),h='';
+  h+='<div class="npc-h"><span class="npc-b" data-a="py" title="Năm trước">«</span><span class="npc-b" data-a="pm" title="Tháng trước">‹</span><span class="npc-t">Tháng '+(vm+1)+' · '+vy+'</span><span class="npc-b" data-a="nm" title="Tháng sau">›</span><span class="npc-b" data-a="ny" title="Năm sau">»</span></div>';
+  h+='<div class="npc-w"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div><div class="npc-g">';
+  var dim=new Date(vy,vm+1,0).getDate(),rows=Math.ceil((off+dim)/7);
+  for(var i=0;i<rows*7;i++){
+   var n=i-off+1;
+   if(n<1||n>dim){h+='<span class="npc-d e"></span>';continue}
+   var k=iso(vy,vm,n);
+   h+='<span class="npc-d'+(k===t?' t':'')+(k===sel?' s':'')+'" data-d="'+k+'">'+n+'</span>'}
+  h+='</div><div class="npc-f"><span class="x" data-a="clr">Xoá</span><span class="n" data-a="today">Hôm nay</span></div>';
+  pop.innerHTML=h}
+ function fill(v){
+  var t=cur;close();if(!t)return;
+  if(v){var p=v.split('-');t.value=p[2]+'/'+p[1]+'/'+p[0]}else t.value='';
+  try{if(window.nsxFmt)window.nsxFmt(t)}catch(e){}
+  t.dispatchEvent(new Event('input',{bubbles:true}));
+  t.dispatchEvent(new Event('change',{bubbles:true}))}
+ function onClick(e){
+  var el=e.target.closest?e.target.closest('[data-a],[data-d]'):null;if(!el)return;
+  var a=el.getAttribute('data-a'),d=el.getAttribute('data-d');
+  if(d)return fill(d);
+  if(a==='pm'){vm--;if(vm<0){vm=11;vy--}}
+  else if(a==='nm'){vm++;if(vm>11){vm=0;vy++}}
+  else if(a==='py')vy--;
+  else if(a==='ny')vy++;
+  else if(a==='today')return fill(tIso());
+  else if(a==='clr')return fill('');
+  render()}
+ window.nsxCal=function(btn){
+  var w=btn&&btn.closest?btn.closest('.nsx-w'):null,t=w&&w.querySelector('input[type="text"]');
+  if(!t||t.disabled)return;
+  var P=ensure();
+  if(P.style.display==='block'&&cur===t){close();return}
+  cur=t;sel=window.nsxIso?window.nsxIso(t.value):'';
+  var b=sel?sel.split('-'):tIso().split('-');vy=+b[0];vm=+b[1]-1;
+  render();
+  P.style.visibility='hidden';P.style.display='block';
+  var r=btn.getBoundingClientRect(),W=P.offsetWidth,H=P.offsetHeight,vw=window.innerWidth,vh=window.innerHeight;
+  var L=Math.min(Math.max(8,r.right-W),vw-W-8),T=r.bottom+6;
+  if(T+H>vh-8)T=Math.max(8,r.top-H-6);
+  P.style.left=Math.round(L)+'px';P.style.top=Math.round(T)+'px';P.style.visibility='visible'};
 })();
 </script>
