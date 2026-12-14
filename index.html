@@ -40253,7 +40253,7 @@ function build(){
   '<div class="vs-bar"><button type="button" class="vs-cam" onclick="$vsF(\'vs-file\')">📷 Chụp ảnh</button><button type="button" class="vs-gal" title="Chọn từ thư viện" onclick="$vsF(\'vs-file2\')">🖼</button><button class="vs-sv" onclick="vsSave()">💾 Lưu</button></div></div>';
  document.body.appendChild(s);
  var p=document.createElement('div');p.id='vs-prev';p.className='vs-ov p2 vs-off';
- p.innerHTML='<div class="vs-box pbox"><div class="vs-hd"><b id="vs-ptt">Báo cáo kiểm tra</b><span id="vs-pw"></span><button class="vs-x" onclick="vsPrevClose()">✕</button></div><div class="vs-scroll" id="vs-pbody"></div></div>';
+ p.innerHTML='<div class="vs-box pbox"><div class="vs-hd"><b id="vs-ptt">Báo cáo kiểm tra</b><span id="vs-pw"></span><button class="vs-x" onclick="vsPrevClose()">✕</button></div><div class="vs-scroll" id="vs-pbody"></div><div class="vs-bar vs-off" id="vs-pbar"></div></div>';
  document.body.appendChild(p);
  s.addEventListener('mousedown',function(e){if(e.target===s)vsClose()});
  p.addEventListener('mousedown',function(e){if(e.target===p)vsPrevClose()});
@@ -40268,7 +40268,7 @@ function build(){
 window.$vsF=function(id){var e=$(id);if(e)e.click()};
 var _sp=window.showPage;
 window.showPage=function(id){
- if(id!=='page-visits'){var o=$('page-visits');if(o)o.classList.add('hidden');if(D)closeSheet(true);return _sp.apply(this,arguments)}
+ if(id!=='page-visits'){var o=$('page-visits');if(o)o.classList.add('hidden');try{var _pvx=$('vs-prev');if(PV||(_pvx&&_pvx.classList.contains('vs-pdock')))vsPrevClose()}catch(e){}if(D)closeSheet(true);return _sp.apply(this,arguments)}
  build();
  _sp.call(this,'page-visits');
  var pg=$('page-visits');if(!pg||pg.classList.contains('hidden'))return;
@@ -40408,8 +40408,9 @@ Promise.resolve().then(function(){return db.collection('agent_orders').where('fr
 function showDetail(x){
  PV={x:x,blob:null,photos:x.photosData||[]};
  $('vs-ptt').textContent='Phiếu đã lưu';$('vs-pw').textContent=x.customerName||'';
- $('vs-pbody').innerHTML='<img class="vs-pimg" id="vs-pimgh" alt=""><div class="vs-lb" style="margin-top:12px">📷 ẢNH GỐC (bấm để phóng to)</div><div class="vs-th2" id="vs-pth"></div>'+
-  '<div style="display:flex;gap:8px;margin-top:12px"><button class="vs-sec" style="flex:1;margin:0;height:50px" onclick="vsEditVisit()">✏️ Sửa lại</button><button class="vs-delb" onclick="vsHistDel(-1)">🗑 Xoá</button><button class="vs-zlb" style="flex:2" onclick="vsShareH()">Gửi lại Zalo</button></div>';
+ $('vs-pbody').innerHTML='<img class="vs-pimg" id="vs-pimgh" alt=""><div class="vs-lb" style="margin-top:12px">📷 ẢNH GỐC (bấm để phóng to)</div><div class="vs-th2" id="vs-pth"></div>';
+ /* V222: 3 nút nằm ngoài vùng cuộn, cố định sát đáy khung */
+ var _pbar=$('vs-pbar');if(_pbar){_pbar.innerHTML='<button class="vs-sec" style="flex:1;margin:0;height:50px" onclick="vsEditVisit()">✏️ Sửa lại</button><button class="vs-delb" onclick="vsHistDel(-1)">🗑 Xoá</button><button class="vs-zlb" style="flex:2;margin:0" onclick="vsShareH()">Gửi lại Zalo</button>';_pbar.classList.remove('vs-off')}
  $('vs-prev').classList.remove('vs-off');try{vsDockPrev()}catch(e){}
  var paint=function(){var pv=PV;if(!pv||pv.x!==x)return;loadImgs(pv.photos,function(ims){if(PV!==pv)return;var d=pdata(x);d.imgs=ims;var cv=drawReport(d);pv.blob=null;var im=$('vs-pimgh');if(im)im.src=cv.toDataURL('image/png');cv.toBlob(function(bb){if(PV===pv)pv.blob=bb},'image/png')})};
  paint();
@@ -41045,7 +41046,7 @@ window.vsPreview=function(){
  if(!D)return;
  if(!hasContent()){toast('Chưa nhập gì để báo cáo','warning');return}
  P={only:true,ph:D.photos.length>0,blob:null,url:''};
- $('vs-ptt').textContent='Báo cáo kiểm tra';$('vs-pw').textContent=D.name;renderPrev();
+ $('vs-ptt').textContent='Báo cáo kiểm tra';$('vs-pw').textContent=D.name;var _pb2=$('vs-pbar');if(_pb2){_pb2.classList.add('vs-off');_pb2.innerHTML=''}renderPrev();
  $('vs-prev').classList.remove('vs-off');
 };
 function renderPrev(){
@@ -41063,7 +41064,7 @@ function renderPrev(){
    '<div class="vs-tip">Điện thoại sẽ mở bảng chia sẻ, bạn chọn <b>Zalo</b> rồi chọn nhóm. Báo cáo là <b>1 ảnh duy nhất</b>, ảnh chụp hàng hoá đã ghép ở cuối.</div>'});
 }
 window.vsTog=function(k,v){if(!P)return;P[k]=v;renderPrev()};
-window.vsPrevClose=function(){var pv=$('vs-prev');pv.classList.add('vs-off');pv.classList.remove('vs-pdock');P=null;PV=null};
+window.vsPrevClose=function(){var pv=$('vs-prev');pv.classList.add('vs-off');pv.classList.remove('vs-pdock');var _pb=$('vs-pbar');if(_pb){_pb.classList.add('vs-off');_pb.innerHTML=''}P=null;PV=null};
 /* V212: bấm một phiếu ở Lịch sử kiểm tra thì hiện phiếu đã lưu ngay khung bên phải (máy tính), không bật popup */
 function vsDockPrev(){var pv=$('vs-prev'),sl=$('vs-slot');if(!pv)return;pv.classList.remove('vs-away');
  var ok=window.matchMedia('(min-width:1100px)').matches&&sl&&sl.offsetParent!==null&&VT==='hist'&&PV;
@@ -42648,11 +42649,57 @@ html.dark body #ao-box#ao-box .ao-gt td.r b[id^="ao-tt"]{color:#7dd3fc!important
 html.dark body #ao-box .ao-twrap,html.dark body #ao-box .ao-tools{background:rgba(15,23,42,.3)!important}
 html.dark body #ao-box .ao-dk{color:#e2e8f0!important}
 </style>
-<style id="pm-v215-glass-css">
-/* V215: Trang chủ kính lỏng đồng bộ với Đơn ĐL đặt. Giữ nguyên bố cục, chỉ đổi nền / viền / màu. */
-html body #page-home#page-home:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){--g1:rgba(255,255,255,.55);--g2:rgba(255,255,255,.24);--gb:rgba(255,255,255,.78);--gi:rgba(255,255,255,.55);--gsh:inset 0 1.5px 0 #fff,inset 1px 0 0 rgba(255,255,255,.55),0 16px 30px -16px rgba(30,64,140,.55);
- background:radial-gradient(circle at 8% 6%,rgba(125,211,252,.8) 0,transparent 42%),radial-gradient(circle at 94% 20%,rgba(96,150,255,.55) 0,transparent 46%),radial-gradient(circle at 14% 92%,rgba(94,234,212,.42) 0,transparent 42%),radial-gradient(circle at 90% 94%,rgba(140,165,255,.5) 0,transparent 44%),linear-gradient(160deg,#dbeafe,#c3d9f6)!important;
- border:1px solid rgba(255,255,255,.7)!important;border-radius:28px!important;box-shadow:0 24px 44px -28px rgba(30,64,120,.45)!important}
+<style id="pm-v223-phone-demo">
+/* V223: Trang chủ / Nhập kho / Bán hàng trả về giao diện cũ trên máy tính; điện thoại: mọi trang theo demo kính lỏng. */
+
+/* ===== V223: ĐIỆN THOẠI (<768px) — TẤT CẢ CÁC TRANG THEO DEMO KÍNH LỎNG. Máy tính giữ giao diện cũ. Không đổi bố cục: chỉ đổi nền / viền / bo góc / màu của thẻ phiếu, thẻ SP, ô nhập, nút, tab. ===== */
+@media (max-width:767px){
+html{--g1:rgba(255,255,255,.55);--g2:rgba(255,255,255,.24);--gb:rgba(255,255,255,.78);--gi:rgba(255,255,255,.58);--gt:#0f172a;--gtb:#1e3a5f;--gsh:inset 0 1.5px 0 #fff,inset 1px 0 0 rgba(255,255,255,.55),0 14px 26px -16px rgba(30,64,140,.55);--gh:inset 0 1.5px 0 #fff,0 8px 14px -10px rgba(30,64,140,.5);--gbtn:linear-gradient(180deg,rgba(64,156,255,.95),rgba(10,110,235,.85))}
+html.dark{--g1:rgba(51,65,85,.6);--g2:rgba(15,23,42,.35);--gb:rgba(255,255,255,.16);--gi:rgba(30,41,59,.6);--gt:#e2e8f0;--gtb:#e2e8f0;--gsh:inset 0 1px 0 rgba(255,255,255,.14),0 14px 26px -16px rgba(0,0,0,.6);--gh:inset 0 1px 0 rgba(255,255,255,.12)}
+/* nền màn hình */
+html.glass body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)::before{background:radial-gradient(circle at 8% 6%,rgba(125,211,252,.8) 0,transparent 42%),radial-gradient(circle at 94% 20%,rgba(96,150,255,.55) 0,transparent 46%),radial-gradient(circle at 14% 92%,rgba(94,234,212,.42) 0,transparent 42%),radial-gradient(circle at 90% 94%,rgba(140,165,255,.5) 0,transparent 44%),linear-gradient(160deg,#dbeafe,#c3d9f6)!important}
+html.glass.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)::before{background:radial-gradient(circle at 8% 6%,rgba(56,189,248,.28) 0,transparent 42%),radial-gradient(circle at 94% 22%,rgba(59,100,246,.3) 0,transparent 46%),radial-gradient(circle at 14% 92%,rgba(20,184,166,.2) 0,transparent 42%),linear-gradient(160deg,#0f1b33,#0a1222)!important}
+/* tiêu đề trang = thanh kính */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management)>h2[data-pt]{display:block!important;padding:10px 14px!important;margin:0 0 10px!important;border-radius:20px!important;font-size:15px!important;font-weight:800!important;letter-spacing:0!important;color:var(--gt)!important;background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;box-shadow:var(--gsh)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+/* khung / thẻ trắng -> kính */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section):is([class~="bg-white"],[class~="dark:bg-slate-900"]):is([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-3xl"]){background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;box-shadow:var(--gsh)!important}
+/* thẻ phiếu / thẻ dòng: 1 vạch màu bên trái, bo 18px */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class~="border-r-4"][class*="rounded"]{border-radius:18px!important;border-top:1px solid var(--gb)!important;border-bottom:1px solid var(--gb)!important;border-right-width:0!important;border-left-width:4px!important;box-shadow:var(--gsh)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class~="border-r-4"][class~="bg-white"][class*="rounded"]{background:linear-gradient(135deg,var(--g1),var(--g2))!important}
+/* ô nhập: viên thuốc kính */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(input,select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]){background:var(--gi)!important;border:1px solid var(--gb)!important;color:var(--gt)!important;box-shadow:var(--gh)!important;border-radius:999px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) textarea{background:var(--gi)!important;border:1px solid var(--gb)!important;color:var(--gt)!important;box-shadow:var(--gh)!important;border-radius:16px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) td :is(input,select):not([type="checkbox"]):not([type="radio"]){border-radius:12px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) .choices__inner{background:var(--gi)!important;border:1px solid var(--gb)!important;box-shadow:var(--gh)!important;border-radius:999px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]):focus{background:rgba(255,255,255,.88)!important;outline:0;box-shadow:0 0 0 3px rgba(29,134,224,.25),inset 0 1.5px 0 #fff!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]):focus{background:rgba(30,41,59,.9)!important}
+/* nút: viên thuốc, bóng kính; nút trung tính = trắng mờ; nút xanh = xanh demo */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) button[class*="bg-"]:not([class*="rounded-none"]){border-radius:999px!important;border:1px solid rgba(255,255,255,.55)!important;background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 10px 18px -10px rgba(0,0,0,.45)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) button:is([class~="bg-white"],[class~="bg-slate-50"],[class~="bg-slate-100"],[class~="bg-slate-200"],[class~="bg-gray-50"],[class~="bg-gray-100"],[class~="bg-gray-200"]){background:var(--gi)!important;background-image:none!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1px 0 #fff!important;border-radius:999px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) button:is([class~="bg-blue-500"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-blue-800"],[class~="bg-indigo-500"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-sky-500"],[class~="bg-sky-600"],[class~="bg-cyan-500"],[class~="bg-cyan-600"],[class~="bg-violet-500"],[class~="bg-violet-600"],[class~="from-blue-400"],[class~="from-blue-500"],[class~="from-indigo-500"],[class~="from-sky-500"],[class~="from-cyan-500"]){background:var(--gbtn)!important;border:1px solid rgba(255,255,255,.55)!important;color:#fff!important;border-radius:999px!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 8px 16px -8px rgba(10,132,255,.8)!important}
+/* tab trang */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .pm-tabs.pm-tabs>button{background:var(--gi)!important;background-image:none!important;border:1px solid var(--gb)!important;color:var(--gtb)!important;border-radius:999px!important;box-shadow:inset 0 1px 0 #fff!important;font-weight:700!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .pm-tabs.pm-tabs>button:is(.bg-gradient-to-b,.on,.imp-on,.border-blue-600){background:var(--gbtn)!important;border-color:rgba(255,255,255,.55)!important;color:#fff!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 8px 16px -8px rgba(10,132,255,.8)!important}
+/* chip nhóm (chưa chọn) */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) .grp-chip:not(.on){background:var(--gi)!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1px 0 #fff!important;border-radius:999px!important}
+/* tiêu đề bảng trung tính = kính đặc vừa đủ để dòng cuộn không chồng chữ */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) thead:is([class~="sticky"],[class*="bg-slate-"],[class*="bg-gray-"]){background:rgba(226,240,255,.94)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) thead:is([class~="sticky"],[class*="bg-slate-"],[class*="bg-gray-"]) :is(th,td){background:transparent!important;color:#1e3a5f!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) thead:is([class~="sticky"],[class*="bg-slate-"],[class*="bg-gray-"]){background:rgba(15,23,42,.94)!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) thead:is([class~="sticky"],[class*="bg-slate-"],[class*="bg-gray-"]) :is(th,td){color:#e2e8f0!important}
+/* Kiểm kê: 4 ô tổng như ô màu của demo + nút Kiểm kê */
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-kpi{background:linear-gradient(135deg,rgba(96,165,250,.9),rgba(37,99,235,.65))!important;border:1px solid rgba(255,255,255,.6)!important;border-radius:16px!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 12px 20px -14px rgba(0,0,0,.45)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-kpi:nth-child(2){background:linear-gradient(135deg,rgba(251,113,133,.9),rgba(225,29,72,.62))!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-kpi:nth-child(3){background:linear-gradient(135deg,rgba(251,191,36,.92),rgba(217,119,6,.62))!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-kpi:nth-child(4){background:linear-gradient(135deg,rgba(45,212,191,.88),rgba(13,148,136,.62))!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-kpi :is(.k,.v,.s){color:#fff!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-btn{border-radius:999px!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 10px 18px -10px rgba(0,0,0,.45)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-btn.blue{background:var(--gbtn)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-stocktake .st-btn.gray{background:var(--gi)!important;color:var(--gtb)!important;border:1px solid var(--gb)!important}
+}
+
+/* --- phần riêng Trang chủ / Nhập kho / Bán hàng (lấy từ bản kính V215-V221, chỉ áp trên điện thoại) --- */
+@media (max-width:767px){
 /* tiêu đề + đồng hồ */
 html body #page-home#page-home #home-sticky-top:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:transparent!important;border:0!important}
 html body #page-home#page-home #home-sticky-top>div:first-child:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;box-shadow:var(--gsh)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
@@ -42679,8 +42726,6 @@ html body #page-home#page-home #home-agenda-card>div:first-child h3,html body #p
 html body #page-home#page-home #home-inventory-list .inv-row:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.38)!important;border-color:rgba(255,255,255,.8)!important}
 html body #page-home#page-home #home-inventory-list .inv-row.low:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(254,202,202,.5)!important}
 /* chế độ tối */
-html.dark body #page-home#page-home:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){--g1:rgba(51,65,85,.6);--g2:rgba(15,23,42,.35);--gb:rgba(255,255,255,.16);--gi:rgba(30,41,59,.55);--gsh:inset 0 1px 0 rgba(255,255,255,.14),0 16px 30px -16px rgba(0,0,0,.6);
- background:radial-gradient(circle at 8% 6%,rgba(56,189,248,.28) 0,transparent 42%),radial-gradient(circle at 94% 22%,rgba(59,100,246,.3) 0,transparent 46%),radial-gradient(circle at 14% 92%,rgba(20,184,166,.2) 0,transparent 42%),linear-gradient(160deg,#0f1b33,#0a1222)!important;border-color:rgba(255,255,255,.12)!important}
 html.dark body #page-home#page-home #home-period-bar button:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home #inv-detail-card input[type=date]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home #inv-view-switch button:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){color:#e2e8f0!important}
 html.dark body #page-home#page-home #home-kpi-wrap div[class*="lg:grid-cols-4"]>div[onclick^="showDashboardDetail"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(51,65,85,.6),var(--k))!important}
 html.dark body #page-home#page-home #home-inventory-list .inv-row:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(30,41,59,.5)!important;border-color:rgba(255,255,255,.14)!important}
@@ -42688,6 +42733,131 @@ html.dark body #page-home#page-home #home-inventory-list .inv-row.low:not(#_a):n
 html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="emerald"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="emerald"] h3:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){color:#2dd4bf!important}
 html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="indigo"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="indigo"] h3:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="violet"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){color:#a78bfa!important}
 html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="blue"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-home#page-home .home-charts-grid>div>[data-gb="blue"] h3:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){color:#7db2ff!important}
+html body #page-import#page-import>h2:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell>h2:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;box-shadow:var(--gsh)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-radius:22px!important}
+/* khung kính chung */
+html body #page-import#page-import #imp-picker:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-import#page-import #panel-import-form:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-import#page-import div[class*="flex-col-reverse"]>div:first-child>div.bg-white:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell #sell-panel-products:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell #sell-panel-customer:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;border-radius:20px!important;box-shadow:var(--gsh)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+html body #page-sell#page-sell #sell-panel-held:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,var(--g1),var(--g2));border-radius:18px}
+/* ô nhập */
+html body #page-import#page-import :is(#imp-pk-search,#panel-import-form input,#panel-import-form select,#panel-import-form textarea,#panel-import-filter input):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell :is(#product-search,#sell-panel-customer input,#sell-panel-customer select,#sell-disc-type,#sell-disc-val):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;color:var(--gt)!important;box-shadow:var(--gh)!important;border-radius:14px!important}
+html body #page-import#page-import :is(#imp-pk-search,#panel-import-form input,#panel-import-form select):focus:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell :is(#product-search,#sell-panel-customer input,#sell-panel-customer select):focus:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.85)!important;outline:0;box-shadow:0 0 0 3px rgba(29,134,224,.25),inset 0 1.5px 0 #fff!important}
+html body #page-import#page-import #panel-import-form>div>div.bg-yellow-100\/60:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell #sell-panel-products>div.flex.gap-2>div.flex-1:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 #fff!important}
+html body #page-sell#page-sell #barcode-scanner-sell:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:transparent!important;box-shadow:none!important;border:0!important}
+html body #page-import#page-import #panel-import-filter:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.3)!important;border:1px solid var(--gb)!important}
+html body #page-import#page-import #cart-box:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-import#page-import div[class*="flex-col-reverse"] .overflow-x-auto:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.25)!important;border:1px dashed var(--gb)!important;border-radius:16px!important}
+html body #page-import#page-import div[class*="flex-col-reverse"] thead:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #page-sell#page-sell #sell-cart-container thead th:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.4)!important;color:#1e3a5f!important}
+/* tab Nhập kho */
+/* chip nhóm + thẻ sản phẩm Nhập kho */
+html body #page-import#page-import #imp-grp-bar .grp-chip:not(.on):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1px 0 #fff!important}
+html body #page-import#page-import .imp-card:not(.sel):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(255,255,255,.58),color-mix(in srgb,var(--c,#6b7280) 30%,transparent))!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1.5px 0 #fff,0 12px 20px -14px rgba(30,64,140,.55)!important;color:color-mix(in srgb,var(--c,#6b7280) 78%,#000)!important}
+html body #page-import#page-import .imp-card .p:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;color:var(--c,#6b7280)!important;border:1px solid var(--gb);box-shadow:inset 0 1px 0 #fff}
+/* thẻ sản phẩm Bán hàng: giữ màu nhóm, phủ lớp bóng kính */
+html body #page-sell#page-sell #product-grid>div[id^="product-card-"]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){border:1px solid var(--gb)!important;box-shadow:inset 0 1.5px 0 #fff,0 12px 20px -14px rgba(30,64,140,.55)!important}
+html body #page-sell#page-sell #product-grid>div[id^="product-card-"]::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.08) 60%);pointer-events:none}
+/* chip nhóm bán hàng */
+html body #page-sell#page-sell [id$="grp-bar"] .grp-chip:not(.on):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1px 0 #fff!important}
+/* tổng tiền, chiết khấu */
+html body #page-sell#page-sell .sell-disc-card:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;border-radius:16px!important;box-shadow:inset 0 1.5px 0 #fff!important}
+html body #page-sell#page-sell .sell-total-card:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(251,113,133,.3))!important;border:1px solid var(--gb)!important;border-radius:16px!important;box-shadow:inset 0 1.5px 0 #fff!important}
+/* nút: bóng kính, giữ màu hiện tại */
+html body #page-import#page-import :is(#add-btn,#save-import-btn,#mobile-cart-bar-import button),html body #page-sell#page-sell :is(#btn-save-print,.sell-act-share,#btn-print-type-hoadon,#mobile-cart-bar button,button[onclick*="addShippingFeeToCart"]){border:1px solid rgba(255,255,255,.55)!important;background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 10px 18px -10px rgba(0,0,0,.5)!important}
+html body #page-sell#page-sell #btn-print-type-xuatkho:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:var(--gi)!important;border:1px solid var(--gb)!important;color:#334155!important;box-shadow:inset 0 1px 0 #fff!important}
+/* thanh giỏ nổi + thanh điều hướng dưới (điện thoại) */
+@media (max-width:1023px){
+html body #mobile-cart-bar-import#mobile-cart-bar-import:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html body #mobile-cart-bar#mobile-cart-bar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(255,255,255,.4))!important;border:1px solid var(--gb)!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:var(--gsh)!important}
+html body #mobile-bottom-nav#mobile-bottom-nav:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.62)!important;background-color:rgba(255,255,255,.62)!important;border-top:1px solid var(--gb)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}}
+/* chế độ tối */
+html.dark body #page-import#page-import .imp-card:not(.sel):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-sell#page-sell #btn-print-type-xuatkho:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){color:#e2e8f0!important}
+html.dark body #page-import#page-import div[class*="flex-col-reverse"] thead:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #page-sell#page-sell #sell-cart-container thead th:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(30,41,59,.5)!important;color:#e2e8f0!important}
+html.dark body #mobile-bottom-nav#mobile-bottom-nav:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(15,23,42,.62)!important;background-color:rgba(15,23,42,.62)!important}
+html.dark body #mobile-cart-bar-import#mobile-cart-bar-import:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h),html.dark body #mobile-cart-bar#mobile-cart-bar:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(51,65,85,.75),rgba(15,23,42,.5))!important}
+/* tiêu đề khung danh sách */
+html body #page-import#page-import div[class*="flex-col-reverse"] h3[data-gb]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(255,255,255,.24)!important;color:#0f9d94!important;border-bottom:1px solid var(--gb)!important}
+html body #page-import#page-import div[class*="flex-col-reverse"] .overflow-x-auto:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){border-style:solid!important;background:rgba(255,255,255,.2)!important}
+/* thẻ phiếu */
+html body #page-import#page-import #list-receipts-left tr:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:transparent!important}
+html body #page-import#page-import #list-receipts-left td>div:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(255,255,255,.58),rgba(255,255,255,.26))!important;border-top:1px solid var(--gb)!important;border-bottom:1px solid var(--gb)!important;border-radius:16px!important;box-shadow:inset 0 1.5px 0 #fff,0 10px 18px -14px rgba(30,64,140,.55)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html body #page-import#page-import #list-receipts-left td>div [class*="md:w-["]:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html body #page-import#page-import #list-receipts-left td>div button:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(180deg,rgba(64,156,255,.95),rgba(10,110,235,.85))!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 8px 14px -8px rgba(10,132,255,.8)!important;border-radius:999px!important}
+html.dark body #page-import#page-import #list-receipts-left td>div:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(51,65,85,.6),rgba(15,23,42,.35))!important}
+html body #page-import#page-import div[class*="flex-col-reverse"] thead:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(226,240,255,.96)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 0 var(--gb),0 8px 14px -10px rgba(30,64,140,.45)!important}
+html body #page-import#page-import div[class*="flex-col-reverse"] thead th:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:transparent!important}
+html body #page-import#page-import #list-receipts-left td{padding:4px 6px!important}
+html body #page-import#page-import #list-receipts-left td>div:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(186,222,255,.34))!important;border:1px solid var(--gb)!important;border-left-width:5px!important;border-right-width:0!important;border-radius:16px!important;padding-top:10px!important;padding-bottom:10px!important}
+html.dark body #page-import#page-import div[class*="flex-col-reverse"] thead:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:rgba(15,23,42,.96)!important}
+html.dark body #page-import#page-import #list-receipts-left td>div:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){background:linear-gradient(135deg,rgba(51,65,85,.6),rgba(15,23,42,.4))!important}
+}
+</style>
+<style id="pm-v224-cards-nav">
+/* V224 (điện thoại): thẻ phiếu / thẻ KH / thẻ SP có 1 thanh màu ngắn phát sáng bên trái như demo; thanh menu dưới đậm, dễ nhìn */
+@media (max-width:767px){
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class*="rounded"]{position:relative!important;border-left-width:0!important;border-right-width:0!important;padding-left:16px!important;border-radius:18px!important;border-top:1px solid var(--gb)!important;border-bottom:1px solid var(--gb)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class*="rounded"]::before{content:"";position:absolute;left:0;top:16%;bottom:16%;width:4px;border-radius:0 4px 4px 0;background:var(--c,#2563eb);box-shadow:0 0 12px var(--c,#2563eb);pointer-events:none}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell #product-grid>div[id^="product-card-"],html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-import .imp-card{border-radius:18px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #mobile-bottom-nav#mobile-bottom-nav{background:rgba(255,255,255,.94)!important;background-color:rgba(255,255,255,.94)!important;border-top:1px solid rgba(148,163,184,.45)!important;box-shadow:0 -10px 28px -10px rgba(30,64,140,.35)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #mobile-bottom-nav#mobile-bottom-nav{background:rgba(15,23,42,.95)!important;background-color:rgba(15,23,42,.95)!important;border-top:1px solid rgba(255,255,255,.14)!important;box-shadow:0 -10px 28px -10px rgba(0,0,0,.7)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #mobile-bottom-nav#mobile-bottom-nav :is(span,a,button,div):not([class*="bg-"]){text-shadow:none!important}
+}
+</style>
+<script id="pm-v224-bar-js">
+(function(){
+ var mq=window.matchMedia('(max-width:767px)');
+ var SEL='div.border-l-4[class*="rounded"]:not([data-bar])';
+ function run(root){
+  if(!mq.matches)return;
+  var list=(root||document).querySelectorAll(SEL);
+  for(var i=0;i<list.length;i++){var el=list[i];
+   try{var c=getComputedStyle(el).borderLeftColor;if(c)el.style.setProperty('--c',c);el.setAttribute('data-bar','1')}catch(e){}}
+ }
+ function start(){
+  run();
+  try{new MutationObserver(function(){run()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+ }
+ if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+ try{mq.addEventListener('change',function(){run()})}catch(e){}
+})();
+</script>
+<style id="pm-v225-cart-popup">
+/* V225 (điện thoại): giỏ hàng Bán hàng + mọi popup cùng kiểu kính lỏng */
+@media (max-width:767px){
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#sell-cart-container,#sell-panel-pay,#sell-panel-held){background:linear-gradient(135deg,var(--g1),var(--g2))!important;border:1px solid var(--gb)!important;border-radius:20px!important;box-shadow:var(--gsh)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #sell-cart-container thead th{background:rgba(226,240,255,.92)!important;color:#1e3a5f!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #sell-cart-container thead th{background:rgba(15,23,42,.92)!important;color:#e2e8f0!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #mobile-cart-bar#mobile-cart-bar,html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #mobile-cart-bar-import#mobile-cart-bar-import{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(219,234,254,.85))!important;border:1px solid var(--gb)!important;border-radius:20px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) [class*="max-w-"][class*="rounded"],html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .swal2-popup{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(219,234,254,.86))!important;border:1px solid rgba(255,255,255,.85)!important;border-radius:22px!important;box-shadow:inset 0 1.5px 0 #fff,0 24px 50px -16px rgba(30,64,140,.55)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);color:#0f172a}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) [class*="max-w-"][class*="rounded"],html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .swal2-popup{background:linear-gradient(135deg,rgba(51,65,85,.94),rgba(15,23,42,.92))!important;border:1px solid rgba(255,255,255,.16)!important;color:#e2e8f0}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) :is(input,select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .swal2-popup :is(input,select,textarea).swal2-input{background:var(--gi)!important;border:1px solid var(--gb)!important;color:var(--gt)!important;box-shadow:var(--gh)!important;border-radius:999px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) textarea{background:var(--gi)!important;border:1px solid var(--gb)!important;color:var(--gt)!important;border-radius:16px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) td :is(input,select):not([type="checkbox"]):not([type="radio"]){border-radius:12px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) .choices__inner{background:var(--gi)!important;border:1px solid var(--gb)!important;border-radius:999px!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) button[class*="bg-"]:not([class*="rounded-none"]):not([class~="bg-transparent"]),html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .swal2-popup .swal2-styled{border-radius:999px!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),0 10px 18px -10px rgba(0,0,0,.45)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) button:is([class~="bg-white"],[class~="bg-slate-50"],[class~="bg-slate-100"],[class~="bg-slate-200"],[class~="bg-gray-50"],[class~="bg-gray-100"],[class~="bg-gray-200"]){background:var(--gi)!important;border:1px solid var(--gb)!important;box-shadow:inset 0 1px 0 #fff!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) button:is([class~="bg-blue-500"],[class~="bg-blue-600"],[class~="bg-blue-700"],[class~="bg-blue-800"],[class~="bg-indigo-500"],[class~="bg-indigo-600"],[class~="bg-indigo-700"],[class~="bg-sky-500"],[class~="bg-sky-600"],[class~="bg-cyan-500"],[class~="bg-cyan-600"],[class~="bg-violet-500"],[class~="bg-violet-600"],[class~="from-blue-400"],[class~="from-blue-500"],[class~="from-indigo-500"],[class~="from-sky-500"],[class~="from-cyan-500"]),html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .swal2-popup .swal2-confirm{background:var(--gbtn)!important;border:1px solid rgba(255,255,255,.55)!important;color:#fff!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) thead:is([class*="bg-slate-"],[class*="bg-gray-"],[class~="sticky"]){background:rgba(226,240,255,.94)!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is([id^="modal-"],#popup-ncc,.swal2-container) thead:is([class*="bg-slate-"],[class*="bg-gray-"],[class~="sticky"]){background:rgba(15,23,42,.94)!important}
+}
+</style>
+<style id="pm-v226-card-tint">
+/* V226 (điện thoại): thẻ trong suốt như demo (không chồng nhiều lớp trắng) để thấy nền xanh phớt */
+@media (max-width:767px){
+html{--gc1:rgba(255,255,255,.5);--gc2:rgba(255,255,255,.16)}
+html.dark{--gc1:rgba(51,65,85,.6);--gc2:rgba(15,23,42,.35)}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) :is(div,section):is([class~="bg-white"],[class~="dark:bg-slate-900"]):has(div[class~="border-l-4"][class*="rounded"]){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class~="bg-white"][class*="rounded"],html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) :is(#page-home,#page-import,#page-sell,#page-inventory,#page-stocktake,#page-customers,#page-products-manage,#page-history,#page-report,#page-SanXuat,#page-NguyenLieu,#page-LichCongViec,#page-user-management) div[class~="border-l-4"][class~="dark:bg-slate-900"][class*="rounded"]{background:linear-gradient(135deg,var(--gc1),var(--gc2))!important;border-top:1px solid var(--gb)!important;border-bottom:1px solid var(--gb)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-import#page-import #list-receipts-left td>div{background:linear-gradient(135deg,var(--gc1),var(--gc2))!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-import#page-import #list-receipts-left td>div [class*="md:w-["]{background:transparent!important}
+}
+</style>
+<style id="pm-v227-sell-sheet">
+/* V227 (điện thoại): tờ giỏ hàng nổi ở Bán hàng cùng kính lỏng */
+@media (max-width:767px){
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell>div.flex.flex-col>div:nth-child(2){background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(196,219,255,.88))!important;border:1px solid rgba(255,255,255,.85)!important;border-bottom:0!important;box-shadow:inset 0 1.5px 0 #fff,0 -14px 30px -10px rgba(30,64,140,.45)!important;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell>div.flex.flex-col>div:nth-child(2){background:linear-gradient(135deg,rgba(51,65,85,.95),rgba(15,23,42,.95))!important;border-color:rgba(255,255,255,.14)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell>div.flex.flex-col>div:nth-child(2)::before{background:rgba(71,105,170,.45)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell #sell-panel-customer{background:var(--gi)!important;border:1px solid var(--gb)!important;border-radius:18px!important;box-shadow:var(--gh)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell #sell-cart-container{background:rgba(255,255,255,.35)!important}
+html.dark body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell #sell-cart-container{background:rgba(15,23,42,.35)!important}
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) #page-sell#page-sell #sell-panel-pay{background:transparent!important;border:0!important;box-shadow:none!important}
+}
 </style>
 <script id="pm-v188-nsxcal-js">
 (function(){
