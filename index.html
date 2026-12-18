@@ -4553,19 +4553,20 @@ window.pmCrop=function(file){return new Promise(function(done){
  img.onload=function(){
   var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483600;background:#0b1020;display:flex;flex-direction:column;color:#fff;font:600 14px system-ui';
   var btn='style="flex:1;height:48px;border:0;border-radius:14px;font:700 14px system-ui;color:#fff;background:';
-  o.innerHTML='<div style="padding:10px 12px;display:flex;gap:10px;align-items:center"><span>Kéo khung để cắt</span><span style="margin-left:auto">🔍</span><input type="range" min="1" max="3" step="0.05" value="1" style="width:40%"></div><div data-s style="flex:1;min-height:0;overflow:auto;padding:14px"><div data-w style="position:relative;margin:auto;overflow:hidden"><img style="width:100%;display:block;user-select:none" draggable="false"><div data-b style="position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none;cursor:move;box-sizing:border-box"></div></div></div><div style="display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))"><button type="button" data-a="no" '+btn+'#475569">Huỷ</button><button type="button" data-a="all" '+btn+'#334155">Giữ nguyên</button><button type="button" data-a="cut" '+btn+'#16a34a">✂️ Cắt & dùng</button></div>';
+  o.innerHTML='<div style="padding:10px 12px;display:flex;gap:10px;align-items:center"><span>Kéo khung để cắt</span><span style="margin-left:auto">🔍</span><input type="range" min="1" max="3" step="0.05" value="1" style="width:40%"></div><div data-s style="flex:1;min-height:0;overflow:auto;padding:14px"><div data-w style="position:relative;margin:auto;overflow:hidden"><img style="width:100%;display:block;user-select:none" draggable="false"><div data-b style="position:absolute;border:2px dashed #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none;cursor:move;box-sizing:border-box"></div></div></div><div style="display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))"><button type="button" data-a="no" '+btn+'#475569">Huỷ</button><button type="button" data-a="all" '+btn+'#334155">Giữ nguyên</button><button type="button" data-a="cut" '+btn+'#16a34a">✂️ Cắt & dùng</button></div>';
   o.id='pm-crop';[['opacity','1'],['pointer-events','auto'],['visibility','visible'],['transform','none'],['display','flex']].forEach(function(p){o.style.setProperty(p[0],p[1],'important')});document.body.appendChild(o);
   var st=o.querySelector('[data-s]'),w=o.querySelector('[data-w]'),b=o.querySelector('[data-b]'),z=o.querySelector('input');
   o.querySelector('img').src=url;
-  ['l t','r t','l b','r b'].forEach(function(c){var h=document.createElement('i'),p=c.split(' ');h.dataset.c=c;h.style.cssText='position:absolute;width:30px;height:30px;background:#22c55e;border:3px solid #fff;border-radius:50%;box-sizing:border-box;touch-action:none;'+(p[0]==='l'?'left:-13px;':'right:-13px;')+(p[1]==='t'?'top:-13px':'bottom:-13px');b.appendChild(h)});
-  var r={x:.05,y:.05,X:.95,Y:.95};
+  ['l t','r t','l b','r b'].forEach(function(c){var h=document.createElement('i'),p=c.split(' ');h.dataset.c=c;h.style.cssText='position:absolute;width:30px;height:30px;background:#22c55e;border:3px solid #fff;border-radius:50%;box-sizing:border-box;touch-action:none;'+(p[0]==='l'?'left:-2px;':'right:-2px;')+(p[1]==='t'?'top:-2px':'bottom:-2px');b.appendChild(h)});
+  [['l','left:-2px;top:34px;bottom:34px;width:30px;cursor:ew-resize'],['r','right:-2px;top:34px;bottom:34px;width:30px;cursor:ew-resize'],['t','top:-2px;left:34px;right:34px;height:30px;cursor:ns-resize'],['b','bottom:-2px;left:34px;right:34px;height:30px;cursor:ns-resize']].forEach(function(E){var h=document.createElement('i');h.dataset.c=E[0];h.style.cssText='position:absolute;touch-action:none;'+E[1];b.insertBefore(h,b.firstChild)});
+  var r={x:0,y:0,X:1,Y:1};
   function draw(){b.style.left=r.x*100+'%';b.style.top=r.y*100+'%';b.style.width=(r.X-r.x)*100+'%';b.style.height=(r.Y-r.y)*100+'%'}
   function size(){var base=Math.min(st.clientWidth-28,(st.clientHeight-28)*img.width/img.height);w.style.width=base*z.value+'px'}
   z.oninput=size;size();draw();
   b.onpointerdown=function(e){e.preventDefault();var c=e.target.dataset.c,sx=e.clientX,sy=e.clientY,s={x:r.x,y:r.y,X:r.X,Y:r.Y},R=w.getBoundingClientRect();b.setPointerCapture(e.pointerId);
    b.onpointermove=function(m){var dx=(m.clientX-sx)/R.width,dy=(m.clientY-sy)/R.height,cl=function(v,a,z){return Math.max(a,Math.min(z,v))};
     if(!c){dx=cl(dx,-s.x,1-s.X);dy=cl(dy,-s.y,1-s.Y);r={x:s.x+dx,y:s.y+dy,X:s.X+dx,Y:s.Y+dy}}
-    else{if(c[0]==='l')r.x=cl(s.x+dx,0,s.X-.1);else r.X=cl(s.X+dx,s.x+.1,1);if(c[2]==='t')r.y=cl(s.y+dy,0,s.Y-.1);else r.Y=cl(s.Y+dy,s.y+.1,1)}
+    else{if(c.indexOf('l')>=0)r.x=cl(s.x+dx,0,s.X-.1);if(c.indexOf('r')>=0)r.X=cl(s.X+dx,s.x+.1,1);if(c.indexOf('t')>=0)r.y=cl(s.y+dy,0,s.Y-.1);if(c.indexOf('b')>=0)r.Y=cl(s.Y+dy,s.y+.1,1)}
     draw()};
    b.onpointerup=b.onpointercancel=function(){b.onpointermove=null}};
   function end(v){o.remove();URL.revokeObjectURL(url);done(v)}
@@ -39666,7 +39667,7 @@ html.dark .ao-dd-o{color:#94a3b8}
 .vs-cam{height:44px;padding:0 14px;border-radius:12px;border:0;background:#1d86e0;color:#fff;font-size:14.5px;font-weight:800;box-shadow:0 3px 0 #1565b0;white-space:nowrap;cursor:pointer}
 .vs-gal{height:44px;width:44px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;font-size:18px;cursor:pointer}
 .vs-ths{display:flex;gap:6px;flex-wrap:wrap}
-.vs-th{position:relative;width:44px;height:44px;border-radius:10px;background:#cbd5e1 center/cover no-repeat}
+.vs-th{position:relative;width:44px;height:44px;border-radius:10px;background:#cbd5e1 center/contain no-repeat}
 .vs-th i{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;font-size:10px;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .vs-hint{font-size:11px;color:#64748b;margin:0 2px 6px}
 .vs-chiprow{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
@@ -39782,7 +39783,7 @@ html.dark .vs-msg .p i{color:#94a3b8}
 html.dark .vs-msg-ta{background:#0f172a;color:#e2e8f0}
 html.dark .vs-o{border-color:#334155}
 html.dark .vs-sec{background:#1e293b;color:#e2e8f0}
-.vs-th2{display:flex;gap:6px;flex-wrap:wrap}.vs-th2 img{width:84px;height:84px;object-fit:cover;border-radius:10px;cursor:pointer}
+.vs-th2{display:flex;gap:6px;flex-wrap:wrap}.vs-th2 img{width:auto;height:96px;max-width:100%;object-fit:contain;background:#e2e8f0;border-radius:10px;cursor:pointer}
 </style>
 
 <style id="pm-v184-vsqr-css">
@@ -40212,7 +40213,7 @@ function build(){
   '<div id="vq-unk"><b>❓ Chưa nhận ra sản phẩm từ mã này</b><code id="vq-unkRaw"></code><span id="vq-unkMsg"></span><select id="vq-unkSel"></select><div class="vq-row2"><button type="button" class="vq-btn" style="flex:1" onclick="vqUnkCancel()">Bỏ qua</button><button type="button" class="vq-btn vq-scan" style="flex:2" onclick="vqUnkOk()">Gán &amp; nhớ mã này</button></div></div>'+
   '<div id="vs-prods"></div>'+
   '<div class="vs-note"><input id="vs-note" class="vs-in" placeholder="Ghi chú (bày hàng, đại lý cần gì...)" oninput="vsNote(this.value)"></div></div>'+
-  '<div class="vs-bar"><button type="button" class="vs-cam" onclick="$vsF(\'vs-file\')">📷 Chụp ảnh</button><button type="button" class="vs-gal" title="Chọn từ thư viện" onclick="$vsF(\'vs-file2\')">🖼</button><button class="vs-sv" onclick="vsSave()">💾 Lưu</button></div></div>';
+  '<div class="vs-bar"><button type="button" class="vs-cam" onclick="vsShoot()">📷 Chụp ảnh</button><button type="button" class="vs-gal" title="Chọn từ thư viện" onclick="$vsF(\'vs-file2\')">🖼</button><button class="vs-sv" onclick="vsSave()">💾 Lưu</button></div></div>';
  document.body.appendChild(s);
  var p=document.createElement('div');p.id='vs-prev';p.className='vs-ov p2 vs-off';
  p.innerHTML='<div class="vs-box pbox"><div class="vs-hd"><b id="vs-ptt">Báo cáo kiểm tra</b><span id="vs-pw"></span><button class="vs-x" onclick="vsPrevClose()">✕</button></div><div class="vs-scroll" id="vs-pbody"></div><div class="vs-bar vs-off" id="vs-pbar"></div></div>';
@@ -40889,6 +40890,51 @@ window.vsPhoto=function(inp){
   q=q.then(function(){if(!D||D.cid!==cid)return;return window.pmCrop(f).then(function(c){if(c)return compress(c).then(add).catch(function(){add(c)})})});
  });
 };
+
+/* V276: camera ngay trong app - chụp xong vào THẲNG màn hình cắt, không qua bước xem trước ✓/✗ của máy */
+window.vsShoot=function(){
+ if(!D)return;
+ if(D.photos.length>=8){toast('Tối đa 8 ảnh','warning');return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){try{toast('V276: trình duyệt không hỗ trợ camera trong app (cần https) - dùng camera máy','warning')}catch(e){}$vsF('vs-file');return}
+ if(document.getElementById('pm-cam'))return;
+ var cid=D.cid,stream=null,busy=false,o=document.createElement('div');
+ o.id='pm-cam';o.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#000;display:flex;flex-direction:column;color:#fff;font:700 14px system-ui';
+ var bs='border:0;border-radius:999px;color:#fff;font:700 14px system-ui;';
+ o.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px calc(6px + env(safe-area-inset-top,0px))"><button type="button" data-a="x" style="'+bs+'height:42px;padding:0 16px;background:#475569">✕ Đóng</button><span data-n style="margin-left:auto">Đã chụp 0/8</span><button type="button" data-a="ok" style="'+bs+'height:42px;padding:0 16px;background:#16a34a">Xong</button></div>'
+  +'<div style="flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden"><video playsinline muted autoplay style="max-width:100%;max-height:100%;object-fit:contain"></video><div data-f style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div></div>'
+  +'<div style="display:flex;align-items:center;justify-content:center;gap:28px;padding:14px 12px calc(16px + env(safe-area-inset-bottom,0px))"><button type="button" data-a="gal" style="'+bs+'width:52px;height:52px;background:#334155;font-size:20px">🖼</button><button type="button" data-a="snap" aria-label="Chụp" style="width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:#ef4444;box-sizing:border-box"></button><span style="width:52px"></span></div>';
+ [['opacity','1'],['pointer-events','auto'],['visibility','visible'],['transform','none'],['display','flex']].forEach(function(q){o.style.setProperty(q[0],q[1],'important')});
+ document.body.appendChild(o);
+ var v=o.querySelector('video'),cnt=o.querySelector('[data-n]'),fl=o.querySelector('[data-f]');
+ function stop(){try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}stream=null}
+ function close(){stop();o.remove()}
+ function upd(){cnt.textContent='Đã chụp '+(D?D.photos.length:0)+'/8'}
+ function fallback(er){close();try{toast('V276: không mở được camera trong app ('+((er&&(er.name||er.message))||'lỗi')+') - dùng camera máy','warning')}catch(e){}$vsF('vs-file')}
+ var gm=function(c){return navigator.mediaDevices.getUserMedia(c)};
+ gm({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}},audio:false})
+  .catch(function(){return gm({video:{facingMode:{ideal:'environment'}},audio:false})})
+  .catch(function(){return gm({video:true,audio:false})})
+  .then(function(st){
+  if(!document.getElementById('pm-cam')){st.getTracks().forEach(function(t){t.stop()});return}
+  stream=st;v.srcObject=st;var pl=v.play();if(pl&&pl.catch)pl.catch(function(){})}).catch(fallback);
+ function snap(){
+  if(busy||!D||D.cid!==cid||!v.videoWidth)return;
+  if(D.photos.length>=8){toast('Tối đa 8 ảnh','warning');return}
+  busy=true;fl.style.opacity='.8';setTimeout(function(){fl.style.opacity='0'},120);
+  var cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+  cv.toBlob(function(bl){
+   if(!bl){busy=false;return}
+   var f=new File([bl],'chup-'+Date.now()+'.jpg',{type:'image/jpeg'});
+   window.pmCrop(f).then(function(c){
+    if(!c||!D||D.cid!==cid){busy=false;return}   /* Huỷ -> quay lại camera để chụp lại */
+    var add=function(file){var r=new FileReader();r.onload=function(){if(!D||D.cid!==cid||D.photos.length>=8)return;D.photos.push({file:file,url:URL.createObjectURL(file),data:r.result});D.dirty=true;renderThs();upd()};r.readAsDataURL(file)};
+    compress(c).then(add).catch(function(){add(c)});busy=false;
+   });
+  },'image/jpeg',.92)}
+ o.onclick=function(e){var a=e.target.closest&&e.target.closest('[data-a]');a=a&&a.dataset.a;if(!a)return;
+  if(a==='snap')snap();else if(a==='x'||a==='ok')close();else if(a==='gal'){close();$vsF('vs-file2')}};
+ upd();
+};
 window.vsDelPh=function(i){if(!D)return;var p=D.photos.splice(i,1)[0];if(p)URL.revokeObjectURL(p.url);renderThs()};
 function renderThs(){
  var b=$('vs-ths');if(!b||!D)return;
@@ -40984,14 +41030,14 @@ function drawReport(d){
    y+=h2}
   /* ảnh chụp hàng hoá: ghép ngay dưới bảng / ghi chú */
   var imgs=d.imgs||[];
-  if(imgs.length){y+=24;var n=imgs.length,cols=n===1?1:(n===2?2:3),gap=14,pad=22,cw=(W-2*PD-2*pad-gap*(cols-1))/cols,hs=imgs.map(function(im){return n===1?Math.min(760,cw*im.naturalHeight/im.naturalWidth):cw*.75}),rh=[];
+  if(imgs.length){y+=24;var n=imgs.length,cols=n===1?1:(n===2?2:3),gap=14,pad=22,cw=(W-2*PD-2*pad-gap*(cols-1))/cols,hs=imgs.map(function(im){return Math.max(cw*.5,Math.min(cw*1.6,cw*im.naturalHeight/im.naturalWidth))}),rh=[];
    for(var r0=0;r0<n;r0+=cols){var mx=0;for(var k0=r0;k0<Math.min(n,r0+cols);k0++)mx=Math.max(mx,hs[k0]);rh.push(mx)}
    var gh=pad+46+rh.reduce(function(a,b){return a+b},0)+gap*(rh.length-1)+pad;
    if(dr){rr(PD,y,W-2*PD,gh,18,'#fff');txt('📷 ẢNH CHỤP HÀNG HOÁ ('+n+')',PD+pad,y+pad+28,'800 28px '+FT,'#475569');
     var gy=y+pad+46;
     rh.forEach(function(hh2,ri){for(var k=ri*cols;k<Math.min(n,ri*cols+cols);k++){var im=imgs[k],cx=PD+pad+(k-ri*cols)*(cw+gap);
      x.save();x.beginPath();if(x.roundRect)x.roundRect(cx,gy,cw,hh2,12);else x.rect(cx,gy,cw,hh2);x.clip();
-     var sc=Math.max(cw/im.naturalWidth,hh2/im.naturalHeight),dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;x.drawImage(im,cx+(cw-dw)/2,gy+(hh2-dh)/2,dw,dh);x.restore()}gy+=hh2+gap})}
+     x.fillStyle='#eef2f7';x.fillRect(cx,gy,cw,hh2);var sc=Math.min(cw/im.naturalWidth,hh2/im.naturalHeight),dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;x.drawImage(im,cx+(cw-dw)/2,gy+(hh2-dh)/2,dw,dh);x.restore()}gy+=hh2+gap})}
    y+=gh}
   return y+34;
  }
