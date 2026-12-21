@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" class="glass">
 <head>
-<style id="pm-layer-first">@layer pmtop;</style>
+<style id="pm-layer-first">@layer pmgloss, pmtop;</style>
 <style id="v259-sua-giao-dien-kinh">
 @layer v276, v258, v257, v256, v255, v254, v251, v250, v249, v243, v241, v240, v239, v238;
 @layer v258 {
@@ -15722,6 +15722,7 @@ window.openKhoProductPopup = function (ev, name) {
         width: 'min(980px, 96vw)',
         showConfirmButton: false,
         showCloseButton: true,
+        customClass: { popup: 'kho-popup' },
         didOpen: (popup) => { popup.addEventListener('change', () => { dirty = true; }); },
         didClose: () => { if (dirty && typeof loadInventory === 'function') loadInventory({ silent: true }); }
     });
@@ -19656,6 +19657,7 @@ async function shareInvoiceViaZalo(areaId, modeClass, fileNamePrefix, receiptId,
                 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
                 // 1. Thử dùng Web Share API (CHỈ trên điện thoại) - mở bảng chia sẻ của hệ
                 // điều hành, trong đó có Zalo nếu máy đã cài app Zalo.
+                const shareTitle = fileName.replace(/\.png$/i, '');
                 if (isMobileDevice && navigator.canShare && navigator.canShare({ files: [file] })) {
                     try {
                         // QUAN TRỌNG: một số ứng dụng nhận chia sẻ trên điện thoại (Zalo, Messenger...)
@@ -19663,7 +19665,6 @@ async function shareInvoiceViaZalo(areaId, modeClass, fileNamePrefix, receiptId,
                         // để đặt tên khi lưu/hiển thị - trước đây để "Hóa đơn {receiptId}" nên trên điện
                         // thoại chỉ hiện đúng SỐ PHIẾU. Đổi "title" thành đúng tên file (Khách hàng - Ngày)
                         // để đồng bộ với tên file khi tải về trên máy tính.
-                        const shareTitle = fileName.replace(/\.png$/i, '');
                         await navigator.share({
                             files: [file],
                             title: shareTitle,
@@ -19673,8 +19674,34 @@ async function shareInvoiceViaZalo(areaId, modeClass, fileNamePrefix, receiptId,
                         return;
                     }
                     catch (shareErr) {
-                        // Người dùng bấm hủy chia sẻ hoặc lỗi khác -> rơi xuống phương án dự phòng bên dưới
                         console.warn('navigator.share bị hủy hoặc lỗi:', shareErr);
+                        // Người dùng chủ động đóng bảng chia sẻ -> dừng, KHÔNG tải ảnh về
+                        if (shareErr && shareErr.name === 'AbortError') {
+                            resolve();
+                            return;
+                        }
+                        // Trình duyệt từ chối vì đã quá thời gian kể từ lúc bấm nút (tạo ảnh mất vài giây).
+                        // Hiện 1 nút để người dùng bấm lại -> lần bấm mới này được phép mở bảng chia sẻ.
+                        if (typeof Swal !== 'undefined') {
+                            await Swal.fire({
+                                icon: 'success',
+                                title: 'Ảnh hóa đơn đã sẵn sàng',
+                                text: 'Bấm "Chia sẻ" để chọn Zalo hoặc ứng dụng khác.',
+                                showCancelButton: true,
+                                confirmButtonText: 'Chia sẻ',
+                                cancelButtonText: 'Đóng',
+                                showLoaderOnConfirm: false,
+                                preConfirm: () => {
+                                    return navigator.share({
+                                        files: [file],
+                                        title: shareTitle,
+                                        text: "H\u00F3a \u0111\u01A1n " + (receiptId || '') + " - G\u1EEDi qua Zalo"
+                                    }).catch(e2 => { console.warn('share lần 2:', e2); });
+                                }
+                            });
+                            resolve();
+                            return;
+                        }
                     }
                 }
                 // 2. Phương án cho máy tính (và điện thoại không hỗ trợ chia sẻ file trực
@@ -45637,6 +45664,7 @@ html.dark body:not(#_s0):not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#
     });
   }
   function queue(){ clearTimeout(timer); timer=setTimeout(run,100); }
+  window.__pmGrpRun=run;
   new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
   queue();
 })();
@@ -45668,6 +45696,7 @@ html.dark body:not(#_s0):not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#
     });
   }
   function queue(){ clearTimeout(timer); timer=setTimeout(run,120); }
+  window.__pmSysbgRun=run;
   new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
   new MutationObserver(function(){ document.querySelectorAll('[data-sysbg]').forEach(function(e){e.removeAttribute('data-sysbg')}); queue(); }).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   queue();
@@ -45770,6 +45799,7 @@ html.dark body:not(#_s0):not(#_s1):not(#_s2):not(#_s3):not(#_s4):not(#_s5):not(#
   function qb(){ if(raf) return; raf=requestAnimationFrame(function(){ raf=0; buttons(); }); }
   function qt(){ if(timer) return; timer=requestAnimationFrame(function(){ timer=0; texts(); }); }
   function queue(){ qb(); qt(); }
+  window.__pmBtnRun=function(){ buttons(); texts(); };
   new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   new MutationObserver(function(){ seenTx=new WeakSet(); document.querySelectorAll('[data-tx]').forEach(function(e){e.removeAttribute('data-tx')}); queue(); }).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
   queue();
@@ -46450,7 +46480,9 @@ html:not(.dark) #mobile-bottom-nav{background:rgba(255,255,255,.6) !important;bo
 #pm-nav-ind{position:absolute !important;top:3px !important;bottom:3px !important;left:0 !important;width:0 !important;border-radius:999px !important;pointer-events:none !important;border:1.5px solid transparent !important;background:radial-gradient(circle at 18% 22%,rgba(255,255,255,.75) 0,transparent 9px) padding-box,linear-gradient(135deg,rgba(99,102,241,.42),rgba(217,70,239,.30)) padding-box,var(--pm-ring) border-box !important;box-shadow:0 0 18px -2px rgba(124,148,255,.75) !important;transition:left .28s cubic-bezier(.3,.9,.3,1),width .28s cubic-bezier(.3,.9,.3,1),opacity .2s !important}
 html:not(.dark) #pm-nav-ind{background:radial-gradient(circle at 18% 22%,rgba(255,255,255,.95) 0,transparent 9px) padding-box,linear-gradient(135deg,rgba(99,102,241,.22),rgba(217,70,239,.16)) padding-box,var(--pm-ring) border-box !important}
 .swal2-container.swal2-center{align-items:flex-end !important;padding:0 !important}
-.swal2-container.swal2-center>.swal2-popup:not(.swal2-toast){width:100% !important;max-width:100% !important;margin:0 !important;border-radius:24px 24px 0 0 !important;animation:pmSheetUp .28s ease-out !important}
+.swal2-container.swal2-center>.swal2-popup:not(.swal2-toast){width:100% !important;max-width:100% !important;margin:0 !important;border-radius:24px 24px 0 0 !important}
+.swal2-container.swal2-center>.swal2-popup:not(.swal2-toast).swal2-show{animation:pmSheetUp .28s ease-out !important}
+.swal2-container.swal2-center>.swal2-popup:not(.swal2-toast).swal2-hide{animation:none !important}
 .swal2-container.swal2-backdrop-show{-webkit-backdrop-filter:blur(3px) !important;backdrop-filter:blur(3px) !important}
 .cg-ov{align-items:flex-end !important;padding:0 !important;-webkit-backdrop-filter:blur(3px) !important;backdrop-filter:blur(3px) !important}
 .cg-ov>.cg-md{width:100vw !important;max-width:100vw !important;border-radius:22px 22px 0 0 !important;max-height:92vh !important;animation:pmSheetUp .28s ease-out !important}
@@ -46895,5 +46927,158 @@ html:not(.dark) body aside#sidebar nav > button[data-navbtn-pc].bg-gradient-to-b
   border:1.5px solid color-mix(in srgb,var(--tc,#7c5cff) 70%,#fff) !important;
   box-shadow:inset 0 1px 0 #fff,0 8px 16px -8px color-mix(in srgb,var(--tc,#7c5cff) 65%,transparent) !important;
   transform:none !important}
+}
+</style>
+<style id="pm-gloss">
+/* ĐỘ BÓNG KÍNH LỎNG cho mọi thẻ (hàng danh sách, thẻ sản phẩm, KPI, biểu đồ, thanh tiêu đề).
+   Dùng layer pmgloss (khai báo đầu tiên) nên luôn thắng các lớp vá cũ. Chỉ đổi box-shadow:
+   viền sáng mép trên + dải sáng mềm phía trên + ánh bật nhẹ phía dưới + bóng đổ ngoài.
+   Muốn bỏ: xoá cả khối này (và đổi lại "@layer pmgloss, pmtop;" ở đầu file thành "@layer pmtop;"). */
+@layer pmgloss{
+html:not(.dark) body :is(#prod-manage-body,#customer-list-body,#sales-list-body,#list-receipts-left,#list-sanxuat,#body-phieu,#body-ncc,#body-nl) td>div[class~="border-l-4"],
+html:not(.dark) body #inventory-data div[class~="border-l-4"]:has(>.inventory-product-row),
+html:not(.dark) body #customer-orders-table>div.ord-row,
+html:not(.dark) body #home-inventory-list :is(.inv-row,.inv-card),
+html:not(.dark) body div[id^="product-card-"],
+html:not(.dark) body .pm-rc-card,
+html:not(.dark) body :is(.vs-card,.vs-tile,.vs-pc),
+html:not(.dark) body #page-home #home-kpi-wrap div[onclick^="showDashboardDetail"],
+html:not(.dark) body #page-home .home-charts-grid>div,
+html:not(.dark) body h2[data-gb],
+html:not(.dark) body h2[data-pt]{
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 16px 18px -12px rgba(255,255,255,.80),inset 0 -10px 14px -12px rgba(255,255,255,.60),inset 1px 0 0 rgba(255,255,255,.55),inset -1px 0 0 rgba(255,255,255,.40),0 12px 24px -14px rgba(60,50,140,.48),0 2px 5px rgba(60,50,140,.10)!important}
+html:not(.dark) body :is(#prod-manage-body,#customer-list-body,#sales-list-body,#list-receipts-left,#list-sanxuat,#body-phieu,#body-ncc,#body-nl) td>div[class~="border-l-4"]:hover,
+html:not(.dark) body #inventory-data div[class~="border-l-4"]:has(>.inventory-product-row):hover,
+html:not(.dark) body #customer-orders-table>div.ord-row:hover,
+html:not(.dark) body #home-inventory-list :is(.inv-row,.inv-card):hover,
+html:not(.dark) body div[id^="product-card-"]:hover,
+html:not(.dark) body .pm-rc-card:hover,
+html:not(.dark) body :is(.vs-card,.vs-tile,.vs-pc):hover,
+html:not(.dark) body #page-home #home-kpi-wrap div[onclick^="showDashboardDetail"]:hover,
+html:not(.dark) body #page-home .home-charts-grid>div:hover,
+html:not(.dark) body h2[data-gb]:hover,
+html:not(.dark) body h2[data-pt]:hover{
+ box-shadow:inset 0 1.5px 0 #fff,inset 0 18px 20px -12px rgba(255,255,255,.95),inset 0 -10px 14px -12px rgba(255,255,255,.7),inset 1px 0 0 rgba(255,255,255,.7),inset -1px 0 0 rgba(255,255,255,.5),0 16px 28px -14px rgba(60,50,140,.55),0 2px 6px rgba(60,50,140,.14)!important}
+html.dark body :is(#prod-manage-body,#customer-list-body,#sales-list-body,#list-receipts-left,#list-sanxuat,#body-phieu,#body-ncc,#body-nl) td>div[class~="border-l-4"],
+html.dark body #inventory-data div[class~="border-l-4"]:has(>.inventory-product-row),
+html.dark body #customer-orders-table>div.ord-row,
+html.dark body #home-inventory-list :is(.inv-row,.inv-card),
+html.dark body div[id^="product-card-"],
+html.dark body .pm-rc-card,
+html.dark body :is(.vs-card,.vs-tile,.vs-pc),
+html.dark body #page-home #home-kpi-wrap div[onclick^="showDashboardDetail"],
+html.dark body #page-home .home-charts-grid>div,
+html.dark body h2[data-gb],
+html.dark body h2[data-pt]{
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),inset 0 18px 20px -14px rgba(255,255,255,.45),inset 0 -10px 14px -12px rgba(255,255,255,.18),inset 1px 0 0 rgba(255,255,255,.24),inset -1px 0 0 rgba(255,255,255,.16),0 10px 18px -10px rgba(0,0,0,.78)!important}
+html.dark body :is(#prod-manage-body,#customer-list-body,#sales-list-body,#list-receipts-left,#list-sanxuat,#body-phieu,#body-ncc,#body-nl) td>div[class~="border-l-4"]:hover,
+html.dark body #inventory-data div[class~="border-l-4"]:has(>.inventory-product-row):hover,
+html.dark body #customer-orders-table>div.ord-row:hover,
+html.dark body #home-inventory-list :is(.inv-row,.inv-card):hover,
+html.dark body div[id^="product-card-"]:hover,
+html.dark body .pm-rc-card:hover,
+html.dark body :is(.vs-card,.vs-tile,.vs-pc):hover,
+html.dark body #page-home #home-kpi-wrap div[onclick^="showDashboardDetail"]:hover,
+html.dark body #page-home .home-charts-grid>div:hover,
+html.dark body h2[data-gb]:hover,
+html.dark body h2[data-pt]:hover{
+ box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 20px 22px -14px rgba(255,255,255,.58),inset 0 -10px 14px -12px rgba(255,255,255,.24),inset 1px 0 0 rgba(255,255,255,.32),inset -1px 0 0 rgba(255,255,255,.24),0 0 18px rgba(150,130,255,.55),0 10px 18px -10px rgba(0,0,0,.78)!important}
+
+/* ---- Ô NHẬP: kính LÕM (bóng tối bên trong mép trên, viền sáng mép dưới, không bóng đổ ra ngoài) ---- */
+html:not(.dark) body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select),
+html:not(.dark) body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select):hover{box-shadow:inset 0 2px 6px rgba(60,50,140,.24),inset 0 1px 2px rgba(60,50,140,.14),inset 0 -1.5px 0 rgba(255,255,255,.95),0 1px 0 rgba(255,255,255,.85)!important}
+html:not(.dark) body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select):focus{box-shadow:inset 0 2px 6px rgba(60,50,140,.24),inset 0 -1.5px 0 #fff,0 0 0 3px rgba(99,102,241,.35)!important}
+html.dark body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select),
+html.dark body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select):hover{box-shadow:inset 0 3px 9px rgba(0,0,0,.6),inset 0 1px 2px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.30),0 1px 0 rgba(255,255,255,.10)!important}
+html.dark body :is([id^="page-"],[id^="modal-"],#popup-ncc) :is(input:is([type=text],[type=number],[type=date],[type=month],[type=search],[type=tel],[type=email],[type=password],:not([type])),select,textarea):not(td *):not(.swal2-input):not(.swal2-select):focus{box-shadow:inset 0 3px 9px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.34),0 0 0 3px rgba(150,130,255,.5)!important}
+/* ---- THANH MENU TRÁI (PC) ---- */
+html:not(.dark) body aside#sidebar{box-shadow:inset 0 1.5px 0 #fff,inset 0 46px 44px -34px rgba(255,255,255,.95),inset 0 -34px 40px -32px rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.75),inset -1px 0 0 rgba(255,255,255,.5),0 14px 30px -14px rgba(60,50,140,.5)!important}
+html.dark body aside#sidebar{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 46px 44px -34px rgba(255,255,255,.28),inset 0 -34px 40px -32px rgba(255,255,255,.12),inset 1px 0 0 rgba(255,255,255,.2),inset -1px 0 0 rgba(255,255,255,.14),0 14px 30px -14px rgba(0,0,0,.7)!important}
+}
+</style>
+<style id="pm-gloss-popup">
+/* Popup chi tiết sản phẩm (Kho hàng) kiểu kính lỏng + chống nháy nền khi chuyển trang */
+@layer pmgloss{
+html[data-pm-sw] body main>div:not(.hidden){opacity:0!important;transition:none!important}
+html.dark body .swal2-popup.kho-popup{background:linear-gradient(160deg,rgba(44,48,102,.90),rgba(16,20,50,.94))!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:26px!important;padding:0 0 16px!important;overflow:hidden!important;-webkit-backdrop-filter:blur(18px) saturate(150%)!important;backdrop-filter:blur(18px) saturate(150%)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 46px 44px -36px rgba(255,255,255,.22),0 30px 70px -20px rgba(0,0,0,.8)!important}
+html:not(.dark) body .swal2-popup.kho-popup{background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(226,232,255,.88))!important;border:1px solid rgba(255,255,255,.95)!important;border-radius:26px!important;padding:0 0 16px!important;overflow:hidden!important;-webkit-backdrop-filter:blur(18px) saturate(150%)!important;backdrop-filter:blur(18px) saturate(150%)!important;box-shadow:inset 0 1.5px 0 #fff,inset 0 46px 44px -36px rgba(255,255,255,.9),0 30px 70px -22px rgba(60,50,140,.55)!important}
+.swal2-popup.kho-popup .swal2-title{margin:0 0 14px!important;padding:15px 56px 15px 22px!important;width:100%!important;max-width:none!important;text-align:left!important;font-size:1.12rem!important;font-weight:900!important;text-shadow:none!important;border:0!important;border-radius:0!important;box-sizing:border-box!important}
+html.dark body .swal2-popup.kho-popup .swal2-title{color:#fff!important;background:linear-gradient(135deg,rgba(99,102,241,.58),rgba(56,189,248,.28))!important;border-bottom:1px solid rgba(255,255,255,.22)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 22px 24px -16px rgba(255,255,255,.28)!important}
+html:not(.dark) body .swal2-popup.kho-popup .swal2-title{color:#1e1b4b!important;background:linear-gradient(135deg,rgba(99,102,241,.30),rgba(56,189,248,.22))!important;border-bottom:1px solid rgba(255,255,255,.9)!important;box-shadow:inset 0 1.5px 0 #fff,inset 0 22px 24px -16px rgba(255,255,255,.8)!important}
+.swal2-popup.kho-popup .swal2-html-container{margin:0!important;padding:4px 22px 4px!important;overflow-x:hidden!important}
+.swal2-popup.kho-popup .swal2-close{color:#fb7185!important;top:8px!important;right:10px!important}
+html.dark body .swal2-popup.kho-popup .text-slate-400,html.dark body .swal2-popup.kho-popup .text-slate-500{color:#c7d2fe!important}
+html:not(.dark) body .swal2-popup.kho-popup .text-slate-400,html:not(.dark) body .swal2-popup.kho-popup .text-slate-500{color:#475569!important}
+/* 5 ô chỉ số: kính + nhãn màu rõ chữ */
+.swal2-popup.kho-popup .swal2-html-container .grid>div{border-radius:16px!important;border-width:1px!important;border-style:solid!important;border-color:color-mix(in srgb,var(--k) 55%,transparent)!important;opacity:1!important}
+.swal2-popup.kho-popup .swal2-html-container .grid>div>div:first-child{color:var(--k)!important;opacity:1!important;letter-spacing:.04em}
+.swal2-popup.kho-popup .swal2-html-container .grid>div:nth-child(1){--k:#3b82f6}.swal2-popup.kho-popup .swal2-html-container .grid>div:nth-child(2){--k:#14b8a6}.swal2-popup.kho-popup .swal2-html-container .grid>div:nth-child(3){--k:#10b981}.swal2-popup.kho-popup .swal2-html-container .grid>div:nth-child(4){--k:#f59e0b}.swal2-popup.kho-popup .swal2-html-container .grid>div:nth-child(5){--k:#a855f7}
+html.dark body .swal2-popup.kho-popup .swal2-html-container .grid>div{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04))!important;color:#f8fafc!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 14px 16px -12px rgba(255,255,255,.28),0 8px 16px -10px rgba(0,0,0,.7)!important}
+html:not(.dark) body .swal2-popup.kho-popup .swal2-html-container .grid>div{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.6))!important;color:#0f172a!important;box-shadow:inset 0 1.5px 0 #fff,inset 0 14px 16px -12px rgba(255,255,255,.9),0 8px 16px -10px rgba(60,50,140,.4)!important}
+html.dark body .swal2-popup.kho-popup .swal2-html-container .grid>div>div:first-child{filter:brightness(1.55) saturate(.9)}
+html:not(.dark) body .swal2-popup.kho-popup .swal2-html-container .grid>div>div:first-child{filter:brightness(.62)}
+/* ô nhập trong popup: kính lõm */
+.swal2-popup.kho-popup input{border-radius:999px!important;text-align:center}
+html.dark body .swal2-popup.kho-popup input{background:rgba(0,0,0,.30)!important;color:#fff!important;border:1px solid rgba(255,255,255,.18)!important;box-shadow:inset 0 3px 8px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.28)!important}
+html:not(.dark) body .swal2-popup.kho-popup input{background:rgba(255,255,255,.75)!important;color:#0f172a!important;border:1px solid rgba(99,102,241,.25)!important;box-shadow:inset 0 2px 6px rgba(60,50,140,.22),inset 0 -1.5px 0 #fff!important}
+/* khung các lô */
+.swal2-popup.kho-popup .kho-lots-big>div{border-radius:18px!important;padding:10px!important}
+html.dark body .swal2-popup.kho-popup .kho-lots-big>div{background:rgba(0,0,0,.22)!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:inset 0 3px 10px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.14)!important}
+html:not(.dark) body .swal2-popup.kho-popup .kho-lots-big>div{background:rgba(255,255,255,.55)!important;border:1px solid rgba(255,255,255,.9)!important;box-shadow:inset 0 2px 8px rgba(60,50,140,.16),inset 0 -1px 0 #fff!important}
+html.dark body .swal2-popup.kho-popup .kho-lots-big [data-lot-row]{background:rgba(255,255,255,.06)!important;border-radius:14px!important}
+html:not(.dark) body .swal2-popup.kho-popup .kho-lots-big [data-lot-row]{background:rgba(255,255,255,.7)!important;border-radius:14px!important}
+/* nút */
+.swal2-popup.kho-popup .mt-4 button{border-radius:999px!important;padding:9px 20px!important;font-weight:800!important;color:#fff!important;border:0!important;text-shadow:none!important}
+.swal2-popup.kho-popup .mt-4 button.bg-orange-500{background:linear-gradient(180deg,#fb923c,#ea580c)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.75),inset 0 14px 14px -10px rgba(255,255,255,.4),0 8px 16px -8px rgba(234,88,12,.75)!important}
+.swal2-popup.kho-popup .mt-4 button.bg-slate-600{background:linear-gradient(180deg,#94a3b8,#475569)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),inset 0 14px 14px -10px rgba(255,255,255,.35),0 8px 16px -8px rgba(30,41,59,.7)!important}
+}
+</style>
+<script id="pm-no-flash">
+/* Chuyển trang: giữ trang ẩn tới khi nền/màu đã được tính xong (trước đây tính sau 0,1-2 giây nên thấy nháy) */
+(function(){
+  var H=document.documentElement,KEYS=['__pmSysbgRun','__pmGrpRun','__pmBtnRun'];
+  function done(){H.removeAttribute('data-pm-sw')}
+  function wrap(){
+    var sp=window.showPage; if(typeof sp!=='function'||sp.__pmNoFlash) return;
+    var w=function(){
+      H.setAttribute('data-pm-sw','1');
+      var r;
+      try{ r=sp.apply(this,arguments); }
+      finally{
+        try{ KEYS.forEach(function(k){ if(typeof window[k]==='function') window[k](); }); }catch(e){ console.warn('pm-no-flash',e); }
+        requestAnimationFrame(function(){ requestAnimationFrame(done); });
+        setTimeout(done,800);
+      }
+      return r;
+    };
+    w.__pmNoFlash=true; window.showPage=w;
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wrap); else wrap();
+  window.addEventListener('load',wrap);
+})();
+</script>
+<style id="pm-v319-home-title">
+/* V319: chữ "BẢNG ĐIỀU KHIỂN" ở Trang chủ không còn khung (PC + điện thoại) */
+@layer pmgloss{
+html body #page-home h2[data-pt],
+html.dark body #page-home h2[data-pt],
+html:not(.dark) body #page-home h2[data-pt],
+html body #page-home #home-sticky-top h2{
+ background:none!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important;margin:0 0 4px!important;
+ width:auto!important;min-height:0!important;outline:0!important}
+html body #page-home h2[data-pt]::before,html body #page-home h2[data-pt]::after,
+html body #page-home #home-sticky-top h2::before,html body #page-home #home-sticky-top h2::after{
+ content:none!important;display:none!important;background:none!important;border:0!important;box-shadow:none!important}
+}
+</style>
+<style id="pm-v320-title-instant">
+/* V320: tiêu đề trang có nền trong suốt NGAY từ đầu bằng CSS (trước đây phải chờ JS "v250-sysbg" tô lại sau 0,1-2 giây nên thấy nháy màu) */
+@layer pmgloss{
+html body main>[id^="page-"] h2[data-pt],
+html.dark body main>[id^="page-"] h2[data-pt],
+html:not(.dark) body main>[id^="page-"] h2[data-pt]{
+ background:transparent!important;background-image:none!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;transition:none!important}
 }
 </style>
