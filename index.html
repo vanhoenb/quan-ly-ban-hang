@@ -3390,7 +3390,7 @@ document.addEventListener('DOMContentLoaded', function () {
             
            <div class="col-span-2 md:col-span-4">
 				<label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tìm kiếm</label>
-				<input type="text" id="searchInput" placeholder="🔍 Số phiếu, KH..." 
+				<input type="text" id="searchInput" placeholder="🔍 Số phiếu, KH, số lô..." 
 					   oninput="debouncedLoadSalesList()" 
 					   class="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition">
 			</div>
@@ -12482,7 +12482,8 @@ window.openKhoProductPopup = function (ev, name) {
     let lotsHtml = '';
     if (info.lots && info.lots.length) {
         lotsHtml = expiryInventoryLotsDetailsHtml(name, info.lots)
-            .replace(/^<div id="[^"]*" class="hidden /, '<div class="');
+            .replace(/^<div id="[^"]*" class="hidden /, '<div class="')
+            .replace(/class="grid grid-cols-/g, 'class="grid-cols-');
     } else {
         lotsHtml = '<div class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">Sản phẩm này chưa có lô nào để khai báo NSX/HSD. Hãy nhập kho sản phẩm này để tạo lô mới.</div>';
     }
@@ -12497,8 +12498,9 @@ window.openKhoProductPopup = function (ev, name) {
                 priceChip('Giá lẻ', 'retail', info.retail, '#fffbeb', '#fcd34d', '#b45309') +
                 priceChip('Giá đề xuất', 'suggestedRetail', info.suggestedRetail, '#faf5ff', '#d8b4fe', '#7e22ce') +
             '</div>' +
-            '<div class="font-bold text-sm mb-1">📅 Các lô &amp; hạn sử dụng <span class="text-[11px] font-semibold text-slate-400">(sửa NSX / HSD / Thời hạn là lưu ngay)</span></div>' +
-            '<div class="kho-lots-big">' + lotsHtml + '</div>' +
+            '<div class="font-bold text-sm mb-2">📦 Tồn theo số lô</div>' +
+            '<div id="kho-solo"></div>' +
+            '<details class="mt-3"><summary class="font-bold text-sm cursor-pointer">📅 Sửa NSX / HSD / Thời hạn</summary><div class="kho-lots-big" style="max-height:30vh;overflow:auto">' + lotsHtml + '</div></details>' +
             '<style>' +
               '.kho-lots-big [data-lot-row]{display:grid !important;grid-template-columns:34px 1fr 1fr 1fr !important;gap:8px 12px !important;padding:10px 8px !important;font-size:13px !important;align-items:end !important;}' +
               '.kho-lots-big [data-lot-row] > div:nth-child(1){font-size:14px;font-weight:800;align-self:center;}' +
@@ -12521,11 +12523,11 @@ window.openKhoProductPopup = function (ev, name) {
     Swal.fire({
         title: esc(name),
         html: html,
-        width: 'min(980px, 96vw)',
+        width: 'min(760px, 96vw)',
         showConfirmButton: false,
         showCloseButton: true,
         customClass: { popup: 'kho-popup' },
-        didOpen: (popup) => { popup.addEventListener('change', () => { dirty = true; }); },
+        didOpen: (popup) => { popup.addEventListener('change', () => { dirty = true; }); if (window.drawProductLots) window.drawProductLots(popup.querySelector('#kho-solo'), name, info.qtyNum, info.unit || ''); },
         didClose: () => { if (dirty && typeof loadInventory === 'function') loadInventory({ silent: true }); }
     });
 };
@@ -19759,7 +19761,8 @@ async function loadSalesList() {
             const compactCustomerName = compactSearchText(data.customer || '');
             const compactCustomerPhone = compactSearchText(data.phone || '');
             const compactProductText = compactSearchText(Array.isArray(data.items) ? data.items.map(i => i?.name || '').join(' ') : '');
-            const searchMatch = searchQuery === '' || receiptId.includes(searchQuery) || customerName.includes(searchQuery) || customerPhone.includes(searchQuery) || productText.includes(searchQuery) || compactReceiptId.includes(compactQuery) || compactCustomerName.includes(compactQuery) || compactCustomerPhone.includes(compactQuery) || compactProductText.includes(compactQuery);
+            const lotHits = searchQuery === '' ? [] : (data.items || []).filter(i => i && i.soLo && compactQuery && compactSearchText(i.soLo).includes(compactQuery));
+            const searchMatch = searchQuery === '' || lotHits.length > 0 || receiptId.includes(searchQuery) || customerName.includes(searchQuery) || customerPhone.includes(searchQuery) || productText.includes(searchQuery) || compactReceiptId.includes(compactQuery) || compactCustomerName.includes(compactQuery) || compactCustomerPhone.includes(compactQuery) || compactProductText.includes(compactQuery);
             const paymentMatch = !filterPaymentMethod || (data.paymentMethod || '') === filterPaymentMethod;
             const returnMatch = !filterReturnStatus || (filterReturnStatus === 'returned' ? data.hasReturns === true : data.hasReturns !== true);
             const isVisible = searchMatch && paymentMatch && returnMatch;
@@ -19770,6 +19773,10 @@ async function loadSalesList() {
                 const totalAmount = data.grandTotal || data.total || 0;
                 const itemCount = (data.items && Array.isArray(data.items)) ? data.items.length : 0;
                 rowsHtml.push("\n\t\t\t\t\t<tr class=\"hover:bg-transparent transition-colors\">\n\t\t\t\t\t\t<td colspan=\"4\" class=\"p-2\">\n\t\t\t\t\t\t\t<div onclick=\"viewInvoiceDetails('" + doc.id + "')\" class=\"flex flex-col md:flex-row md:items-center gap-1.5 md:gap-0 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-r-4 rounded-lg p-3 md:p-3 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] cursor-pointer transition-all hover:-translate-y-0.5\" style=\"border-left-color:#a855f7 !important; border-right-color:#a855f7 !important;\">\n\t\t\t\t\t\t\t\t<div class=\"flex items-center gap-2 md:contents\">\n\t\t\t\t\t\t\t\t\t<span class=\"text-[12px] md:text-[11px] font-bold text-slate-700 dark:text-slate-300 md:w-[17%] truncate md:px-3\">" + (data.id || 'N/A') + "</span>\n\t\t\t\t\t\t\t\t\t<span class=\"text-[12px] md:text-[11px] font-bold text-slate-900 dark:text-slate-100 truncate flex-1 md:w-[38%] md:px-3\">" + (data.customer || 'Khách lẻ') + ' ' + __syncBadge + (data.hasReturns ? ' <span class="inline-block align-middle ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400 whitespace-nowrap">↩️ Đã hoàn trả</span>' : '') + "</span>\n\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t<div class=\"flex items-center justify-between pt-1.5 mt-0.5 md:pt-0 md:mt-0 md:contents border-t md:border-t-0 border-dashed border-slate-200 dark:border-slate-700\">\n\t\t\t\t\t\t\t\t\t<div class=\"flex items-center gap-3 md:contents\">\n\t\t\t\t\t\t\t\t\t\t<span class=\"text-[11px] font-bold text-slate-700 dark:text-slate-400 md:w-[20%] md:text-center md:px-3\">" + dateStr + "</span>\n\t\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t\t\t<span class=\"text-[12px] md:text-[11px] font-black text-rose-600 dark:text-rose-400 md:w-[25%] md:text-right md:pl-2 md:pr-6\">" + Number(totalAmount).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + " VN\u0110</span>\n\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</td>\n\t\t\t\t\t</tr>\n\t\t\t\t");
+                if (lotHits.length) {
+                    const chips = lotHits.map(i => '<span style="display:inline-block;margin:3px 6px 0 0;padding:3px 10px;border-radius:999px;background:#059669;color:#fff;font-size:12px;font-weight:800">' + escapeHtml('Lô ' + i.soLo + ' · ' + i.name + ' · ' + i.qty + ' ' + (i.unit || '')) + '</span>').join('');
+                    rowsHtml[rowsHtml.length - 1] = rowsHtml[rowsHtml.length - 1].replace('</td>', () => '<div>' + chips + '</div></td>');
+                }
             }
         });
         if (requestSeq !== window.__salesListRequestSeq) return;
@@ -22812,7 +22819,7 @@ function openGroupedInventoryReportPreview(title, subtitle, headers, groupedRows
                 const head = String(headers[idx] || '').toLowerCase();
                 const align = idx === 1 || head.includes('ghi chú') ? 'left' : (idx === 0 || head === 'đvt' ? 'center' : 'right');
                 const bold = (head.includes('tên sản phẩm') || head.includes('tên kh') || head === 'sl' || head.includes('số lượng') || head.includes('tồn') || head.includes('nhập') || head.includes('xuất')) ? 'font-weight:800;' : '';
-                return '<td style="border:1.5px solid #222;padding:6px 8px;text-align:' + align + ';' + bold + 'vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">' + (c ?? '') + '</td>';
+                return '<td style="border:1.5px solid #222;padding:6px 8px;text-align:' + align + ';' + (r.sub ? 'font-style:italic;font-size:11px;color:#047857;background:#f0fdf4;' : bold) + 'vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">' + (c ?? '') + '</td>';
             }).join('') + '</tr>';
         });
     });
@@ -22967,10 +22974,12 @@ async function viewInventoryReport() {
             headers.push('Ghi chú');
             rawRows.forEach((r, idx) => rows[idx].push(r.ghiChu));
         }
+        const lotData = window.lotReport ? await window.lotReport(fromDate, toDate) : null;
+        const subRows = (r) => window.lotSubRows ? window.lotSubRows(lotData, r.name, r, anyGhiChu) : [];
         const groupedMap = new Map();
         const displayGroups = THU_TU_HIEN_THI_NHOM.concat(['KHÁC']);
         displayGroups.forEach(g => groupedMap.set(g, []));
-        rawRows.forEach((r, idx) => groupedMap.get(xepNhomSanPham(r.name)).push(rows[idx]));
+        rawRows.forEach((r, idx) => groupedMap.get(xepNhomSanPham(r.name)).push(rows[idx], ...subRows(r)));
         const groupedRows = displayGroups.filter(g => groupedMap.get(g).length).map(g => ({ label: g, rows: groupedMap.get(g) }));
         Swal.close();
         openGroupedInventoryReportPreview('BÁO CÁO NHẬP XUẤT TỒN', "Từ ngày: " + formatDateToDDMMYYYY(from) + " - Đến ngày: " + formatDateToDDMMYYYY(to), headers, groupedRows, '');
@@ -23137,6 +23146,7 @@ async function exportInventory() {
         const nhomMap = new Map();
         const thuTuNhom = THU_TU_HIEN_THI_NHOM.concat(['KHÁC']); // Thứ tự HIỂN THỊ - tách riêng khỏi thứ tự khớp nhóm
         thuTuNhom.forEach(ten => nhomMap.set(ten, []));
+        const lotData = window.lotReport ? await window.lotReport(fromDate, toDate) : null;
         sortedNames.forEach((name) => {
             const item = inventory[name];
             const currentStock = currentStockMap[name] || 0;
@@ -23182,6 +23192,14 @@ async function exportInventory() {
                     // dòng khi chữ dài (không có wrapText nên căn giữa dọc để đỡ lệch).
                     if (col === 2 || col === 9)
                         c.alignment = { vertical: 'middle', wrapText: true };
+                });
+                (window.lotSubRows ? window.lotSubRows(lotData, name, { tonDau, nhapMoi: item.nhapMoi, nhapDoi: item.nhapDoi, xuat: item.xuat, tonCuoi }, anyGhiChu) : []).forEach(values => {
+                    sheet.addRow(values).eachCell({ includeEmpty: true }, (c, col) => {
+                        c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+                        c.font = { italic: true, size: 11, color: { argb: 'FF047857' } };
+                        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } };
+                        c.alignment = { horizontal: col === 2 ? 'left' : 'center', vertical: 'middle' };
+                    });
                 });
             });
         });
@@ -32004,6 +32022,78 @@ window.deleteCustomerPaymentFromProfile=async function(paymentId,customerId){
     document.addEventListener('visibilitychange', function () { if (!document.hidden) window.renderHomeAgenda(); });
 })();
 </script>
+<style id="v368-layout">
+@media (min-width:1024px){
+html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(1){width:40%!important;flex:0 0 40%!important;max-width:40%!important;min-width:0}
+html body #page-sell#page-sell > div.flex.flex-col > div:nth-child(2){width:auto!important;flex:1 1 0!important;max-width:none!important;min-width:0}
+}
+@media (min-width:1500px){
+html body #page-sell#page-sell #sell-cart-container table thead th:nth-child(2),html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr>td:nth-child(2){width:340px!important;min-width:340px!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body .lot-pair{flex-wrap:nowrap!important}
+}
+</style>
+<script id="v373-sell-top">
+// Máy tính: đưa thanh "Đơn mới" lên cùng hàng tiêu đề, khung nhập liệu và giỏ hàng lên theo
+(function () {
+  function place() {
+    var page = document.getElementById('page-sell'); if (!page || !page.offsetParent) return;
+    var title = page.querySelector(':scope > h2'), held = document.getElementById('sell-panel-held');
+    var row = page.querySelector(':scope > div.flex.flex-col'); if (!title || !held || !row) return;
+    var left = row.children[0], right = row.children[1]; if (!left || !right) return;
+    var warn = document.getElementById('firestore-read-status-sell');
+    if (window.innerWidth < 1024 || (warn && warn.offsetParent)) {
+      if (right.dataset.up) { right.style.removeProperty('margin-top'); right.style.removeProperty('height'); held.style.removeProperty('min-height'); held.style.removeProperty('height'); delete right.dataset.up; var box = document.getElementById('sell-panel-customer'); if (box) box.style.removeProperty('margin-top'); }
+      return;
+    }
+    right.dataset.up = '1';
+    held.style.setProperty('height', title.offsetHeight + 'px', 'important');
+    held.style.setProperty('min-height', title.offsetHeight + 'px', 'important');
+    // Canh theo chính thanh "Đơn mới": đỉnh của nó ngang đỉnh khung tiêu đề
+    var diff = held.getBoundingClientRect().top - title.getBoundingClientRect().top;
+    if (Math.abs(diff) >= 1) right.style.setProperty('margin-top', ((parseFloat(getComputedStyle(right).marginTop) || 0) - diff) + 'px', 'important');
+    var h = left.getBoundingClientRect().bottom - right.getBoundingClientRect().top;
+    if (Math.abs(h - right.offsetHeight) >= 1) right.style.setProperty('height', h + 'px', 'important');
+    // Đỉnh khung nhập liệu ngang đỉnh khung sản phẩm
+    var info = document.getElementById('sell-panel-customer');
+    if (info) {
+      var gap = left.getBoundingClientRect().top - info.getBoundingClientRect().top;
+      if (Math.abs(gap) >= 1) info.style.setProperty('margin-top', ((parseFloat(getComputedStyle(info).marginTop) || 0) + gap) + 'px', 'important');
+    }
+  }
+  window.addEventListener('resize', place);
+  document.addEventListener('click', function () { setTimeout(place, 80); }, true);
+  setInterval(place, 700);
+})();
+</script>
+<style id="v375-lot-mobile">
+@media (max-width:767.98px){
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body .lot-pair:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:3px!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body .lot-pair:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) input{flex:none!important;width:100%!important;height:26px!important;min-height:0!important;max-height:26px!important;line-height:24px!important;padding:0 4px!important;font-size:12px!important;border-radius:8px!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr>td:first-child>div:first-child:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){flex-wrap:wrap!important;row-gap:2px!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h){display:grid!important;grid-template-columns:repeat(11,minmax(0,1fr)) 30px!important;grid-template-rows:auto auto!important;gap:4px!important;align-items:center!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td{display:block!important;width:auto!important;min-width:0!important;max-width:none!important;padding:0!important;margin:0!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(1){grid-column:1/7!important;grid-row:1!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(3){grid-column:7/9!important;grid-row:1!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(4){grid-column:9/12!important;grid-row:1!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(7){grid-column:12/13!important;grid-row:1!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(2){grid-column:1/7!important;grid-row:2!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(5){grid-column:7/10!important;grid-row:2!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(6){grid-column:10/13!important;grid-row:2!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .lot-pair{flex-direction:row!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .lot-pair input{flex:1 1 0!important;width:0!important;height:30px!important;max-height:30px!important;line-height:28px!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .m-stp button{display:none!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .m-stp{display:block!important;width:100%!important;padding:0!important;border:0!important;background:transparent!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h) .m-stp input{width:100%!important;min-width:0!important}
+html body #page-sell#page-sell #sell-cart-body#sell-cart-body tr:has(>td:nth-child(7)):not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h)>td:nth-child(4) input{width:100%!important;min-width:0!important;padding:0 4px!important}
+}
+</style>
+<style id="v377-total-mobile">
+@media (max-width:767.98px){
+html body #page-sell#page-sell #sell-discount-row .sell-total-card:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j){display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;gap:2px!important;box-sizing:border-box!important;width:max-content!important;min-width:150px!important;max-width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:6px 14px!important;border:1.5px solid rgba(251,113,133,.75)!important;border-radius:14px!important;background:rgba(251,113,133,.14)!important}
+html body #page-sell#page-sell #sell-discount-row .sell-total-card:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j) .sell-card-title{margin:0!important;font-size:10px!important;line-height:14px!important;white-space:nowrap!important}
+html body #page-sell#page-sell #sell-discount-row .sell-total-card:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j) #cart-total-display{margin:0!important;font-size:20px!important;line-height:24px!important;white-space:nowrap!important}
+}
+</style>
 </body>
 </html>
 
@@ -32164,7 +32254,7 @@ window.__lotCell = function (it, i) {
   body.addEventListener('keydown', function (e) {
     var el = e.target; if (e.key !== 'Enter' || !el.closest('.lot-pair')) return;
     e.preventDefault(); e.stopPropagation();
-    var all = [].slice.call(body.querySelectorAll('.lot-pair input')), next = all[all.indexOf(el) + 1];
+    var all = [].filter.call(body.querySelectorAll('.lot-pair input'), function (x) { return x.offsetParent; }), next = all[all.indexOf(el) + 1];
     if (next) next.focus(); else el.blur();
   });
 })();
@@ -32235,7 +32325,7 @@ window.__lotSync = function () {
       });
     });
     function sale(items) { (items || []).forEach(function (it) { if (!it.isShipping) add(it, -(parseFloat(it.qty) || 0)); }); }
-    data.sales.forEach(function (d) { saved[d.__id] = 1; sale(d.items); });
+    data.sales.forEach(function (d) { saved[d.__id] = 1; if (d.__id !== window.__editingSaleId) sale(d.items); });
     pending.forEach(function (r) { if (!saved[r.docId]) sale(r.saleData && r.saleData.items); });
     data.returns.forEach(function (d) {
       if (d.importReceiptDocId && linked[d.importReceiptDocId]) return;
@@ -32258,16 +32348,151 @@ window.__lotSync = function () {
       if (dl.__h !== h) { dl.innerHTML = h; dl.__h = h; }
       var l = key(it.soLo);
       el.classList.remove('thieu'); el.title = 'Số lô';
-      if (!l || it.returnLine) return;
+      var box = el.closest('tr').children[0].firstElementChild, info = box.querySelector('.lot-info');
+      if (!info) {
+        info = document.createElement('span'); info.className = 'lot-info'; box.appendChild(info);
+        box.style.setProperty('display', 'flex', 'important'); box.style.alignItems = 'center'; box.style.gap = '8px';
+        info.style.cssText = 'flex:none;white-space:nowrap;border-radius:999px;padding:1px 10px;line-height:18px;font-size:12px;font-weight:900;color:#fff';
+      }
+      info.style.display = 'none';
+      if (!l || it.returnLine || it.isShipping) return;
       var used = sellCart.reduce(function (t, x) { return !x.isShipping && x.name === it.name && key(x.soLo) === l ? t + (parseFloat(x.qty) || 0) : t; }, 0);
       var have = m[it.name + '\u0001' + l] || 0, left = num(have - used);
       el.classList.toggle('thieu', left < 0);
       el.title = left < 0 ? 'Lô ' + l + ' chỉ còn ' + have + ', giỏ đang lấy ' + used : 'Lô ' + l + ': bán xong còn ' + left;
+      var u = it.unit || '';
+      var known = (it.name + '\u0001' + l) in m;
+      info.textContent = !known ? 'Lô chưa nhập' : left < 0 ? 'Thiếu ' + num(-left) : 'Còn ' + have + ' → ' + left;
+      info.style.setProperty('color', '#fff', 'important'); var bg = !known ? '#d97706' : left < 0 ? '#dc2626' : left === 0 ? '#ea580c' : '#059669';
+      info.style.setProperty('background', bg, 'important');
+      info.style.display = '';
+      info.title = el.title + (u ? ' (' + u + ')' : '') ;
     });
   }
   body.addEventListener('input', function (e) { if (e.target.getAttribute('data-k') === 'lot') decorate(); });
+
+  // Bán vượt tồn của lô: giữ đúng số còn lại ở lô đã nhập, phần thiếu tự tách sang lô khác (lô cũ nhất trước)
+  function lotOrder(l) { var x = /^(\d{2})(\d{2})(\d{2})/.exec(l); return x ? x[3] + x[2] + x[1] : '999999' + l; }
+  function notify(title, html, icon) { Swal.fire({ toast: true, position: 'top-end', icon: icon, title: title, html: html, showConfirmButton: false, timer: 7000, timerProgressBar: true }); }
+  function splitLot(it) {
+    if (!it || it.returnLine || it.isShipping || !ready()) return;
+    var l = key(it.soLo), qty = parseFloat(it.qty) || 0;
+    if (!l || qty <= 0) return;
+    var m = balances(), pre = it.name + '\u0001', u = it.unit || '';
+    function free(lot) {
+      return num((m[pre + lot] || 0) - sellCart.reduce(function (t, x) {
+        return x !== it && !x.isShipping && x.name === it.name && key(x.soLo) === lot ? t + (parseFloat(x.qty) || 0) : t; }, 0));
+    }
+    var have = free(l);
+    if (qty <= have) return;
+    if (have <= 0) { notify('Lô ' + esc(l) + ' không còn hàng', esc(it.name) + ': hãy chọn lô khác', 'warning'); return; }
+    var rest = num(qty - have), rows = [], msg = [have + ' ' + esc(u) + ' lô ' + esc(l)];
+    function add(lot, q) {
+      var r = Object.assign({}, it, { soLo: lot, qty: q, total: q * it.price, nsx: '', nsxM: false });
+      delete r.lotAllocations; delete r.selectedLot;
+      rows.push(r); msg.push(q + ' ' + esc(u) + (lot ? ' lô ' + esc(lot) : ' CHƯA CÓ LÔ'));
+    }
+    Object.keys(m).filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return k.slice(pre.length); })
+      .filter(function (x) { return x !== l && free(x) > 0; })
+      .sort(function (a, b) { return lotOrder(a).localeCompare(lotOrder(b)); })
+      .forEach(function (x) { if (rest > 0) { var q = Math.min(rest, free(x)); add(x, q); rest = num(rest - q); } });
+    if (rest > 0) add('', rest);
+    it.qty = have; it.total = have * it.price;
+    sellCart.splice.apply(sellCart, [sellCart.indexOf(it) + 1, 0].concat(rows));
+    renderSellCart();
+    if (typeof updateCartTotalDisplay === 'function') updateCartTotalDisplay();
+    notify('Lô ' + esc(l) + ' chỉ còn ' + have + ' ' + esc(u), esc(it.name) + ' đã tách:<br>' + msg.join('<br>'), 'warning');
+  }
+  body.addEventListener('change', function (e) {
+    if (e.target.getAttribute('data-k') === 'lot') splitLot(sellCart[+e.target.getAttribute('data-i')]);
+  });
+  // Đang gõ số lô mà bấm F1 thì kiểm tra lô trước khi lưu
+  window.addEventListener('keydown', function (e) {
+    var a = document.activeElement;
+    if (e.key === 'F1' && a && a.getAttribute('data-k') === 'lot') a.blur();
+  }, true);
+  var updateItem = window.updateCartItem;
+  window.updateCartItem = async function (index, field) {
+    var it = sellCart[index];
+    await updateItem.apply(this, arguments);
+    if (field === 'qty' && sellCart.indexOf(it) > -1) splitLot(it);
+  };
   var sync = window.__lotSync;
   window.__lotSync = function () { sync.apply(this, arguments); decorate(); };
+
+  window.drawProductLots = function (box, name, total, unit) {
+    if (!box.isConnected) return;
+    start();
+    if (!ready()) { box.textContent = 'Đang tải tồn theo lô...'; setTimeout(function () { window.drawProductLots(box, name, total, unit); }, 500); return; }
+    var m = balances(), pre = name + '\u0001', sum = 0;
+    function order(l) { var x = /^(\d{2})(\d{2})(\d{2})/.exec(l); return x ? x[3] + x[2] + x[1] : '999999' + l; }
+    var lots = Object.keys(m).filter(function (k) { return k.indexOf(pre) === 0 && m[k] !== 0; }).map(function (k) { return [k.slice(pre.length), m[k]]; })
+      .sort(function (a, b) { return order(a[0]).localeCompare(order(b[0])); });
+    function card(label, q, color) {
+      return '<div style="border:2px solid ' + color + ';border-radius:14px;padding:6px 10px;text-align:center;background:rgba(255,255,255,.75);color:#0f172a">'
+        + '<div style="font-size:12px;font-weight:800;color:#475569">' + esc(label) + '</div>'
+        + '<div style="font-size:19px;font-weight:900;color:' + color + '">' + num(q) + ' <span style="font-size:12px">' + esc(unit) + '</span></div></div>';
+    }
+    var h = lots.map(function (a) { sum += a[1]; return card('Lô ' + a[0], a[1], a[1] < 0 ? '#dc2626' : '#059669'); }).join('');
+    var rest = num((Number(total) || 0) - sum);
+    if (rest !== 0) h += card('Chưa gắn lô', rest, '#d97706');
+    box.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:32vh;overflow:auto';
+    box.innerHTML = h || 'Sản phẩm đã hết hàng.';
+  };
+
+  window.lotSubRows = function (lotData, name, total, hasNote) {
+    var lots = lotData && lotData[name], cols = ['tonDau', 'nhapMoi', 'nhapDoi', 'xuat', 'tonCuoi'], rest = {};
+    if (!lots) return [];
+    cols.forEach(function (c) { rest[c] = Number(total[c]) || 0; });
+    function used(v) { return cols.some(function (c) { return Math.round(v[c] * 100) !== 0; }); }
+    function line(label, v) {
+      var row = ['', label, ''].concat(cols.map(function (c) { return num(v[c]); }));
+      if (hasNote) row.push('');
+      row.sub = true;
+      return row;
+    }
+    function order(l) { return l.replace(/^(\d{2})(\d{2})(\d{2}).*$/, '$3$2$1'); }
+    var out = [];
+    Object.keys(lots).sort(function (x, y) { return order(x).localeCompare(order(y)); }).forEach(function (l) {
+      cols.forEach(function (c) { rest[c] -= lots[l][c]; });
+      if (used(lots[l])) out.push(line('↳ Lô ' + l, lots[l]));
+    });
+    if (out.length && used(rest)) out.push(line('↳ Chưa gắn lô', rest));
+    return out;
+  };
+
+  window.lotReport = function (from, to) {
+    start();
+    return new Promise(function (resolve) {
+      var tries = 0;
+      (function wait() {
+        if (!ready()) { if (++tries > 30) return resolve(null); return setTimeout(wait, 500); }
+        var out = {}, linked = {}, saved = {};
+        function when(d) { var t = d && d.toDate ? d.toDate() : new Date(d); return isNaN(t) ? new Date(0) : t; }
+        function add(it, q, date, col) {
+          var l = key(it.soLo), t = when(date); if (!l || !q || t > to) return;
+          var p = out[it.name] || (out[it.name] = {}), r = p[l] || (p[l] = { tonDau: 0, nhapMoi: 0, nhapDoi: 0, xuat: 0, tonCuoi: 0 });
+          var sign = col === 'xuat' ? -1 : 1;
+          r.tonCuoi = num(r.tonCuoi + sign * q);
+          if (t < from) r.tonDau = num(r.tonDau + sign * q); else r[col] = num(r[col] + q);
+        }
+        data.receipts.forEach(function (d) {
+          if (d.isReturn === true) linked[d.__id] = 1;
+          (d.items || []).forEach(function (it) {
+            if (it.dateStatus ? it.dateStatus === 'ok' : d.stockAdjusted !== false) add(it, parseFloat(it.qty) || 0, d.date, d.type === 'Nhập đổi' ? 'nhapDoi' : 'nhapMoi');
+          });
+        });
+        function sale(items, date) { (items || []).forEach(function (it) { if (!it.isShipping) add(it, parseFloat(it.qty) || 0, date, 'xuat'); }); }
+        data.sales.forEach(function (d) { saved[d.__id] = 1; sale(d.items, d.date); });
+        pending.forEach(function (r) { if (!saved[r.docId] && r.saleData) sale(r.saleData.items, r.saleData.date || new Date()); });
+        data.returns.forEach(function (d) {
+          if (d.importReceiptDocId && linked[d.importReceiptDocId]) return;
+          (d.items || []).forEach(function (it) { add(it, parseFloat(it.qty) || 0, d.date, 'nhapDoi'); });
+        });
+        resolve(out);
+      })();
+    });
+  };
 
   window.openLotStock = function () {
     start();
