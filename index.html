@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" class="glass">
-<head>
+<head><style>@layer v399lg;</style>
 <script id="v393-nd">window.__nd=function(v){return String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/\s+/g,' ').trim();};</script>
 <style id="v392-no-title">@layer v392title{@media (min-width:1024px){html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i):not(#_j):not(#_k):not(#_l):not(#_m) #page-import#page-import.imp-tab-ds #panel-import-filter{}html body #page-import#page-import.imp-tab-ds div:has(>#panel-import-filter)>h3[data-gb]{display:none!important}}}</style>
 <style id="v391-hist">@layer v391hist{@media (min-width:1024px){
@@ -11805,9 +11805,9 @@ window.deleteReceipt = function (docId) {
         cancelButtonText: 'Hủy'
     }).then(async result => {
         if (!result.isConfirmed) { __reopenReceiptModalIfNeeded(); return; }
-        try {
-            const receiptRef = db.collection('receipts').doc(docId);
-            if (window.__firestoreReadUnavailable) {
+        const receiptRef = db.collection('receipts').doc(docId);
+        let committed = false;
+        const writeOnlyDelete = async () => {
                 const cachedReceipt = (window.__currentViewReceiptData?.docId === docId)
                     ? window.__currentViewReceiptData
                     : (window.allReceipts || []).find(r => r.docId === docId);
@@ -11836,9 +11836,16 @@ window.deleteReceipt = function (docId) {
                 });
                 if (typeof recomputeCurrentStock === 'function') recomputeCurrentStock();
                 if (typeof renderProductGrid === 'function') renderProductGrid();
+                // V396: gỡ phiếu khỏi bộ nhớ và màn hình ngay, tránh bấm xoá lần 2 làm trừ tồn 2 lần
+                window.allReceipts = (window.allReceipts || []).filter(r => r.docId !== docId);
+                if (window.allReceiptsFull) window.allReceiptsFull = window.allReceiptsFull.filter(r => r.docId !== docId);
+                document.querySelectorAll('#list-receipts-left tr').forEach(tr => { if (tr.outerHTML.includes("'" + docId + "'")) tr.remove(); });
+                if (__receiptModalEl) __receiptModalEl.classList.add('hidden');
+                try { if (typeof ghiLog === 'function') ghiLog('Nhập Kho', 'Xóa', cachedReceipt.displayId || cachedReceipt.id || docId, 'Xóa phiếu nhập kho (khi hết READ)'); } catch (e) {}
                 Swal.fire({ icon:'success', title:'Đã xóa phiếu và hoàn tồn kho!', toast:true, position:'top-end', timer:1500, showConfirmButton:false });
-                return;
-            }
+        };
+        try {
+            if (window.__firestoreReadUnavailable) { await writeOnlyDelete(); return; }
             const previewSnap = await receiptRef.get();
             if (!previewSnap.exists) {
                 Swal.fire('Lỗi', 'Không tìm thấy phiếu này.', 'error');
@@ -11883,6 +11890,7 @@ window.deleteReceipt = function (docId) {
                 });
                 transaction.delete(receiptRef);
             });
+            committed = true;
             if (typeof updateReceiptNum === 'function') updateReceiptNum();
             try {
                 // V38: xóa phiếu nhập cũng phải cập nhật ngay NXT + doanh thu + công nợ + tồn.
@@ -11912,7 +11920,10 @@ window.deleteReceipt = function (docId) {
             __reopenReceiptModalIfNeeded();
             if (isFirestoreReadBlockedError(err)) {
                 window.__markFirestoreReadUnavailable(err, ['receipts','stock']);
-                Swal.fire('Đã chuyển WRITE-only', 'READ đang hết lượt. Hệ thống sẽ tiếp tục ghi và tự đồng bộ báo cáo khi READ hồi phục.', 'warning');
+                // V396: hết READ giữa chừng thì xoá luôn trong lần bấm này (không bắt bấm lại)
+                if (committed) Swal.fire('Đã xóa phiếu', 'Tồn kho đã hoàn lại. Danh sách và báo cáo sẽ cập nhật khi có READ.', 'success');
+                else try { await writeOnlyDelete(); }
+                catch (e2) { Swal.fire('Lỗi', 'Chưa xóa được phiếu: ' + e2.message, 'error'); }
             } else {
                 console.error('Lỗi xóa phiếu nhập:', err);
                 Swal.fire('Lỗi', 'Không thể xóa phiếu và hoàn tồn kho nguyên tử: ' + err.message, 'error');
@@ -17323,7 +17334,18 @@ function renderHeldOrdersBar() {
 // đồng thời tự tính lại phần CHÊNH LỆCH tồn kho (NXT) và công nợ cho chính xác.
 async function editInvoiceFromHistory(docId) {
     try {
-        const doc = await db.collection('sales').doc(docId).get();
+        // V397: hết READ thì lấy phiếu đang có trong bộ nhớ (từ Lịch sử HĐ) để vẫn sửa được
+        let doc;
+        try { doc = await db.collection('sales').doc(docId).get(); }
+        catch (readErr) {
+            if (!isFirestoreReadBlockedError(readErr)) throw readErr;
+            window.__markFirestoreReadUnavailable(readErr, ['sales']);
+            let c = window.__saleDataCache?.[docId] || (window.allSales || []).find(s => s.id === docId);
+            if (!c || !Array.isArray(c.items)) throw new Error('Đang hết lượt READ và phiếu này chưa có trong bộ nhớ.');
+            const dv = c.date && typeof c.date.toDate !== 'function' ? (c.date.__ts || (c.date.seconds ? c.date.seconds * 1000 : c.date)) : null;
+            if (dv) c = { ...c, date: { toDate: () => new Date(dv) } };
+            doc = { exists: true, data: () => c };
+        }
         if (!doc.exists) {
             Swal.fire('Lỗi', 'Không tìm thấy phiếu này.', 'error');
             return;
@@ -18359,6 +18381,12 @@ async function updateExistingSaleWithoutFirestoreReads({ saleRef, saleData, item
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
     await batch.commit();
+    // V397: cập nhật phiếu trong bộ nhớ, để sửa lần nữa không tính chênh lệch theo số cũ
+    const fresh = { items: itemsToSave, total: grandTotal, customer, paymentMethod };
+    window.__saleDataCache = window.__saleDataCache || {};
+    window.__saleDataCache[docId] = { ...(window.__saleDataCache[docId] || {}), ...fresh, id: window.__saleDataCache[docId]?.id || docId };
+    const inList = (window.allSales || []).find(s => s.id === docId);
+    if (inList) Object.assign(inList, fresh);
 
     Object.keys(deltaByName).forEach(name => {
         if (!window.baseInventoryMap) window.baseInventoryMap = {};
@@ -20434,7 +20462,8 @@ function calculateReturnFinancials(saleData, returnItems) {
     return { subtotal: Math.round(subtotal), vat, total, vatRate, shipping: Math.round(shipping) };
 }
 
-async function processReturn(docId, saleData, returnItems, reason) {
+async function processReturn(docId, saleData, returnItems, reason, __retried) {
+    let committed = false;
     try {
         const returnFinancials = calculateReturnFinancials(saleData, returnItems);
         const totalRefund = returnFinancials.total;
@@ -20448,7 +20477,7 @@ async function processReturn(docId, saleData, returnItems, reason) {
         const returnRef = db.collection('returns').doc();
 
         let customerRef = null;
-        if (isDebtInvoice) {
+        if (isDebtInvoice && !window.__firestoreReadUnavailable) {
             const q = await db.collection('customers').where('name', '==', customerName).limit(1).get();
             if (q.empty) throw new Error('Không tìm thấy khách hàng để trừ công nợ khi trả hàng: ' + customerName);
             customerRef = q.docs[0].ref;
@@ -20579,6 +20608,7 @@ async function processReturn(docId, saleData, returnItems, reason) {
                 });
             }
         });
+        committed = true;
 
         if (typeof ghiLog === 'function') {
             ghiLog('Bán Hàng', 'Trả hàng', saleData.id || docId,
@@ -20608,6 +20638,11 @@ async function processReturn(docId, saleData, returnItems, reason) {
         }
     } catch (error) {
         console.error('Lỗi trả hàng:', error);
+        // V397: vừa hết READ (chưa ghi gì) thì ghi nhận trả hàng luôn, không bắt bấm lại
+        if (!committed && !__retried && isFirestoreReadBlockedError(error)) {
+            window.__markFirestoreReadUnavailable(error, ['returns','stock','customers','receipts','sales']);
+            return processReturn(docId, saleData, returnItems, reason, true);
+        }
         Swal.fire('Lỗi', 'Không thể ghi nhận trả hàng: ' + error.message, 'error');
     }
 }
@@ -37470,7 +37505,7 @@ html body #page-products-manage#page-products-manage div.pm-onerow.pm-onerow.pm-
 })();
 </script>
 
-<style id="pm-top-patch">@layer pmtop{#imp-vendor-dropdown,#dropdown-list,.pm-dd{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(236,232,255,.94)) !important;-webkit-backdrop-filter:blur(10px) !important;backdrop-filter:blur(10px) !important;border:1px solid rgba(255,255,255,.9) !important;border-radius:16px !important;box-shadow:0 14px 34px -10px rgba(60,50,140,.45),0 2px 6px rgba(30,41,90,.12) !important;padding:6px !important;max-height:280px !important;color:#0f172a !important;opacity:1 !important}#imp-vendor-dropdown>div,#dropdown-list>div,.pm-dd .pm-dd-i{background:transparent !important;color:#0f172a !important;font-size:14px !important;font-weight:600 !important;padding:10px 12px !important;border-radius:10px !important;border:0 !important;cursor:pointer !important}#imp-vendor-dropdown>div:hover,#dropdown-list>div:hover,.pm-dd .pm-dd-i:hover,.pm-dd .pm-dd-i.on{background:rgba(99,102,241,.14) !important;color:#312e81 !important}.pm-dd .pm-dd-i.sel{background:rgba(99,102,241,.20) !important;color:#312e81 !important}.pm-dd .pm-dd-g{padding:8px 12px 4px !important;font-size:11px !important;font-weight:800 !important;letter-spacing:.04em !important;text-transform:uppercase !important;color:#64748b !important}#imp-vendor-dropdown *,#dropdown-list *,.pm-dd *{color:inherit !important;background-color:transparent !important;text-shadow:none !important}.pm-dd{position:fixed !important;z-index:2147483000 !important;overflow-y:auto !important;box-sizing:border-box !important}#inventory-data div[class~="border-l-4"]{position:relative !important}#inventory-data div[class~="border-l-4"]::after{content:"" !important;position:absolute !important;inset:0 !important;border-radius:inherit !important;padding:1px !important;pointer-events:none !important;display:block !important;background:linear-gradient(135deg,#7fd0ff 0%,#6a8bff 40%,#d94fd0 75%,#ffb36b 100%) !important;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.55 !important}}</style>
+<style id="pm-top-patch">@layer pmtop{#imp-vendor-dropdown,#dropdown-list,.pm-dd{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(236,232,255,.94)) !important;-webkit-backdrop-filter:blur(10px) !important;backdrop-filter:blur(10px) !important;border:1px solid rgba(255,255,255,.9) !important;border-radius:16px !important;box-shadow:0 14px 34px -10px rgba(60,50,140,.45),0 2px 6px rgba(30,41,90,.12) !important;padding:6px !important;max-height:280px !important;color:#0f172a !important;opacity:1 !important}#imp-vendor-dropdown>div,#dropdown-list>div,.pm-dd .pm-dd-i{background:transparent !important;color:#0f172a !important;font-size:14px !important;font-weight:600 !important;padding:10px 12px !important;border-radius:10px !important;border:0 !important;cursor:pointer !important}#imp-vendor-dropdown>div:hover,#dropdown-list>div:hover,.pm-dd .pm-dd-i:hover,.pm-dd .pm-dd-i.on{background:rgba(99,102,241,.14) !important;color:#312e81 !important}.pm-dd .pm-dd-i.sel{background:rgba(99,102,241,.20) !important;color:#312e81 !important}.pm-dd .pm-dd-g{padding:8px 12px 4px !important;font-size:11px !important;font-weight:800 !important;letter-spacing:.04em !important;text-transform:uppercase !important;color:#64748b !important}#imp-vendor-dropdown *,#dropdown-list *,.pm-dd *{color:inherit !important;background-color:transparent !important;text-shadow:none !important}.pm-dd{position:fixed !important;z-index:2147483000 !important;overflow-y:auto !important;box-sizing:border-box !important}#inventory-data div[class~="border-l-4"]{position:relative !important}html:not(.dark) #inventory-data div[class~="border-l-4"]::after{content:"" !important;position:absolute !important;inset:0 !important;border-radius:inherit !important;padding:1px !important;pointer-events:none !important;display:block !important;background:linear-gradient(135deg,#7fd0ff 0%,#6a8bff 40%,#d94fd0 75%,#ffb36b 100%) !important;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.55 !important}@media (max-width:767px){#inventory-data div[class~="border-l-4"]::after{content:"" !important;position:absolute !important;inset:0 !important;border-radius:inherit !important;padding:1px !important;pointer-events:none !important;display:block !important;background:linear-gradient(135deg,#7fd0ff 0%,#6a8bff 40%,#d94fd0 75%,#ffb36b 100%) !important;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.55 !important}}}</style>
 <script id="pm-glass4-js">
 (function(){
   var D=document;
@@ -37757,6 +37792,7 @@ html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h
     busy=true;
     var limit=bar.getBoundingClientRect().bottom, done=[];
     [].forEach.call(root.querySelectorAll('div'),function(box){
+      if(box.id==='vs-list')return; /* V395: danh sách đại lý đã tự co giãn theo khung, không ép chiều cao (gây nháy đáy) */
       var cs=getComputedStyle(box);
       if(!/(auto|scroll)/.test(cs.overflowY)||!shown(box)||floating(box,root))return;
       if(done.some(function(d){return d.contains(box);}))return;
@@ -37855,3 +37891,5 @@ window.addEventListener('load',function(){
   box.addEventListener('input',apply);
 })();
 </script>
+
+<style id="v399-login">@layer v399lg{html body #login-screen#login-screen .lg-card{display:grid!important;grid-template-columns:1fr 1fr!important;width:min(920px,100%)!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;padding:0!important;gap:0!important;border-radius:28px!important;background:#fff!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:0 40px 90px -30px rgba(5,10,40,.75)!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-brand{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;padding:28px 34px!important;margin:0!important;border:0!important;background:radial-gradient(90% 60% at 50% 16%,#2c55b8 0%,transparent 70%),linear-gradient(170deg,#16296b,#0a1236)!important;color:#fff!important}html body #login-screen#login-screen .lg-logo{margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important}html body #login-screen#login-screen .lg-ico{width:230px!important;height:auto!important;max-width:100%!important}html body #login-screen#login-screen .lg-sub{margin:8px 0 18px!important;font-size:14px!important;color:#c3d0f5!important;text-align:center!important}html body #login-screen#login-screen .lg-live{display:flex!important;flex-wrap:nowrap!important;height:auto!important;min-height:0!important;max-height:none!important;flex:none!important;flex-direction:column!important;align-items:center!important;width:100%!important;margin:0!important;padding:16px 0 0!important;gap:8px!important;background:none!important;border:0!important;border-top:1px solid rgba(255,214,120,.35)!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-live-time{font-size:66px!important;line-height:1!important;font-weight:800!important;letter-spacing:-.02em!important;font-variant-numeric:tabular-nums!important;color:#ffd978!important;background:none!important;-webkit-text-fill-color:#ffd978!important;text-shadow:0 6px 24px rgba(255,190,60,.28)!important;padding:0!important;border:0!important;margin:0!important}html body #login-screen#login-screen .lg-live-time small{font-size:22px!important;font-weight:700!important;color:#9fb2ea!important;-webkit-text-fill-color:#9fb2ea!important;margin-left:4px!important;text-shadow:none!important}html body #login-screen#login-screen .lg-live-date{display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important;margin:0!important;padding:0!important;border:0!important;font-size:14px!important;font-weight:600!important;color:#e8eeff!important}html body #login-screen#login-screen .lg-live-date *{color:#e8eeff!important;background:none!important;box-shadow:none!important;border:0!important;-webkit-text-fill-color:#e8eeff!important;text-shadow:none!important}html body #login-screen#login-screen #lg-lunar{font-size:12.5px!important;opacity:.75!important}html body #login-screen#login-screen .lg-live-wx{display:grid!important;height:auto!important;min-height:0!important;flex:none!important;grid-template-rows:auto!important;grid-template-columns:auto auto 1fr!important;align-items:center!important;column-gap:12px!important;width:100%!important;margin:8px 0 0!important;padding:10px 16px!important;border:0!important;border-radius:18px!important;background:rgba(255,255,255,.09)!important}html body #login-screen#login-screen .lg-live-wx *{color:#e8eeff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}html body #login-screen#login-screen .lg-wx-ico{font-size:28px!important}html body #login-screen#login-screen .lg-wx-temp{font-size:28px!important;font-weight:800!important}html body #login-screen#login-screen .lg-wx-desc{display:flex!important;flex-wrap:wrap!important;column-gap:10px!important;justify-content:flex-end!important;text-align:right!important;font-size:12px!important}html body #login-screen#login-screen .lg-wx-desc b{flex:0 0 100%!important;font-size:13.5px!important}html body #login-screen#login-screen .lg-wx-desc span{display:inline!important;font-size:12px!important;margin:0!important;opacity:.85!important}html body #login-screen#login-screen .lg-live-wx>*{grid-row:1!important;grid-column:auto!important;margin:0!important}html body #login-screen#login-screen .lg-formcol{display:flex!important;flex-direction:column!important;justify-content:center!important;padding:40px 44px!important;background:#fff!important;border:0!important}html body #login-screen#login-screen .lg-welcome{display:flex!important;align-items:center!important;gap:12px!important;margin:0 0 28px!important;padding:0!important;border:0!important;background:none!important}html body #login-screen#login-screen .lg-welcome::after{display:none!important}html body #login-screen#login-screen .lg-wel-ico{font-size:34px!important;background:none!important;border:0!important;box-shadow:none!important;width:auto!important;height:auto!important;padding:0!important}html body #login-screen#login-screen .lg-greet{font-size:28px!important;line-height:1.15!important;font-weight:800!important;margin:0!important;color:#14204d!important;-webkit-text-fill-color:#14204d!important;background:none!important;text-shadow:none!important}html body #login-screen#login-screen .lg-greet-sub{font-size:13.5px!important;margin:4px 0 0!important;color:#5b6689!important;text-shadow:none!important}html body #login-screen#login-screen .lg-head{display:none!important}html body #login-screen#login-screen .lg-label{display:block!important;margin:0 0 6px!important;font-size:13px!important;font-weight:700!important;color:#38446b!important;text-shadow:none!important}html body #login-screen#login-screen .lg-field{position:relative!important;margin:0 0 16px!important}html body #login-screen#login-screen .lg-field input{height:52px!important;border-radius:14px!important;border:1.5px solid #d5dbee!important;background:#f5f7fd!important;color:#14204d!important;-webkit-text-fill-color:#14204d!important;box-shadow:none!important;font-size:15px!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-field input:focus{border-color:#2f62d9!important;background:#fff!important;box-shadow:0 0 0 4px rgba(47,98,217,.18)!important;outline:none!important}html body #login-screen#login-screen .lg-field input::placeholder{color:#8a93b4!important;-webkit-text-fill-color:#8a93b4!important}html body #login-screen#login-screen .lg-field>svg{color:#6b77a3!important}html body #login-screen#login-screen .lg-eye{color:#6b77a3!important;background:none!important;border:0!important;box-shadow:none!important}html body #login-screen#login-screen .lg-eye svg{color:#6b77a3!important}html body #login-screen#login-screen .lg-btn{height:54px!important;border-radius:14px!important;border:0!important;background:linear-gradient(180deg,#ffdc7a,#f2ab1c)!important;color:#2a1c00!important;-webkit-text-fill-color:#2a1c00!important;font-size:16px!important;font-weight:800!important;box-shadow:0 14px 26px -14px rgba(226,150,10,.9)!important;text-shadow:none!important}html body #login-screen#login-screen .lg-btn svg{color:#2a1c00!important}html body #login-screen#login-screen .lg-btn::before{display:none!important}html body #login-screen#login-screen .lg-btn::after{display:none!important}html body #login-screen#login-screen .lg-foot{margin:20px 0 0!important;font-size:11.5px!important;text-align:center!important;color:#7a84a6!important;text-shadow:none!important}html.dark body #login-screen#login-screen .lg-card{background:#111936!important;border-color:rgba(255,255,255,.16)!important}html.dark body #login-screen#login-screen .lg-formcol{background:#111936!important}html.dark body #login-screen#login-screen .lg-greet{color:#fff!important;-webkit-text-fill-color:#fff!important}html.dark body #login-screen#login-screen .lg-greet-sub{color:#a9b4da!important}html.dark body #login-screen#login-screen .lg-label{color:#c6cff0!important}html.dark body #login-screen#login-screen .lg-field input{background:#1a2449!important;border-color:#313e70!important;color:#fff!important;-webkit-text-fill-color:#fff!important}html.dark body #login-screen#login-screen .lg-field input:focus{background:#1d2952!important;border-color:#6f9bff!important}html.dark body #login-screen#login-screen .lg-foot{color:#8b96be!important}@media (max-width:767px){html body #login-screen#login-screen .lg-card{grid-template-columns:1fr!important;width:min(420px,100%)!important}html body #login-screen#login-screen .lg-brand{padding:18px 22px 16px!important}html body #login-screen#login-screen .lg-ico{width:150px!important}html body #login-screen#login-screen .lg-sub{display:none!important}html body #login-screen#login-screen .lg-live{padding-top:10px!important;gap:4px!important}html body #login-screen#login-screen .lg-live-time{font-size:46px!important}html body #login-screen#login-screen .lg-live-wx{margin-top:4px!important;padding:6px 14px!important}html body #login-screen#login-screen .lg-formcol{padding:22px 22px 18px!important}html body #login-screen#login-screen .lg-welcome{margin-bottom:16px!important}html body #login-screen#login-screen .lg-greet{font-size:22px!important}}}</style>
