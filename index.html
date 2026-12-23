@@ -1535,13 +1535,13 @@ document.addEventListener('focusin',function(e){var t=e.target;
             <form id="login-form" onsubmit="return handleLogin(event)" autocomplete="off">
                 <label class="lg-label" for="login-username">Tên đăng nhập</label>
                 <div class="lg-field">
-                    <i data-lucide="user"></i>
-                    <input id="login-username" type="text" autocomplete="off" required placeholder="Nhập tên đăng nhập">
+                    
+                    <input id="login-username" type="text" autocomplete="off" required placeholder="Tên đăng nhập" aria-label="Tên đăng nhập">
                 </div>
                 <label class="lg-label" for="login-password">Mật khẩu</label>
                 <div class="lg-field">
-                    <i data-lucide="lock-keyhole"></i>
-                    <input id="login-password" type="password" autocomplete="new-password" required placeholder="Nhập mật khẩu">
+                    
+                    <input id="login-password" type="password" autocomplete="new-password" required placeholder="Mật khẩu" aria-label="Mật khẩu">
                     <button type="button" class="lg-eye" id="login-eye" onclick="toggleLoginPassword()" title="Hiện / ẩn mật khẩu" tabindex="-1"><i data-lucide="eye"></i></button>
                 </div>
                 <p id="login-error" class="hidden lg-error"></p>
@@ -4968,6 +4968,33 @@ window.__mergeLocalSales = async function (snap, from, to) {
     if (!extra.length) return snap;
     const tms = d => { const x = d.data() && d.data().date; return x && x.toDate ? x.toDate().getTime() : 0; };
     const docs = extra.concat(Array.from(snap.docs)).sort((a, b) => tms(b) - tms(a));
+    return { docs, size: docs.length, empty: false, metadata: snap.metadata, forEach: fn => docs.forEach(fn) };
+};
+// V400: báo cáo phải tính cả hóa đơn đang lưu tạm trên máy (hết READ, chưa đồng bộ).
+window.__salesWithPending = async function (query, from, to, customer) {
+    let snap = await window.__mergeLocalSales(await window.__dget(query), from, to);
+    if (customer === undefined) return snap;
+    const docs = Array.from(snap.docs).filter(d => (d.data() || {}).customer === customer);
+    return { docs, size: docs.length, empty: !docs.length, metadata: snap.metadata, forEach: fn => docs.forEach(fn) };
+};
+// Phiếu "Nhập đổi" (đổi date) của hóa đơn tạm chưa được tạo trên máy chủ -> dựng tạm để báo cáo NXT đủ số.
+window.__receiptsWithPending = async function (query, from, to) {
+    const snap = await window.__dget(query);
+    const extra = [];
+    (await window.__localQueueRecords()).forEach(r => {
+        const items = (r.itemsToSave || []).filter(i => i && i.dateSwap).map(i => ({
+            name: i.name, unit: i.unit || 'Cái', qty: Number(i.qty) || 0, soLo: i.soLo || '',
+            dateStatus: i.dateSwapStatus === 'expired' ? 'expired' : 'ok'
+        }));
+        if (!items.length) return;
+        const dt = new Date(Date.parse(r.saleData.localDate || r.saleData.date) || Number(r.createdAt) || Date.now());
+        if ((from && dt < from) || (to && dt > to)) return;
+        const obj = { id: 'PN-CHỜ-' + r.receiptId, items, date: firebase.firestore.Timestamp.fromDate(dt), type: 'Nhập đổi',
+            stockAdjusted: items.some(i => i.dateStatus === 'ok'), fromSaleId: r.receiptId, vendor: r.saleData.customer || null, syncPending: true };
+        extra.push({ id: 'pending-' + r.docId, exists: true, metadata: { fromCache: true, hasPendingWrites: true }, data: () => obj, get: f => obj[f] });
+    });
+    if (!extra.length) return snap;
+    const docs = Array.from(snap.docs).concat(extra);
     return { docs, size: docs.length, empty: false, metadata: snap.metadata, forEach: fn => docs.forEach(fn) };
 };
 // Tồn kho chưa trừ trong stock_counters do hóa đơn bán còn nằm trong hàng đợi trên máy.
@@ -11608,7 +11635,7 @@ function receiptTypeBadgeHtml(type, dateStatus, vendor, isReturn) {
         tagHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400 whitespace-nowrap">↩️ Hoàn trả</span>';
     }
     else if (type === 'Nhập đổi' && dateStatus === 'expired') {
-        tagHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400 whitespace-nowrap">🗑 Đổi date - hỏng, không nhập kho</span>';
+        tagHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400 whitespace-nowrap">🗑 Đổi date - không nhập kho</span>';
     }
     else if (type === 'Nhập đổi' && dateStatus === 'mixed') {
         tagHtml = '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400 whitespace-nowrap">🔄 Đổi date (2 loại)</span>';
@@ -11658,7 +11685,7 @@ function buildReceiptRowHtml(docId, displayId, dateStr, itemCount, type, dateSta
     const matchHtml = matchQtyLabel
         ? "<span class=\"inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400 whitespace-nowrap\">\uD83D\uDD0E " + matchQtyLabel + "</span>" : '';
     // Dòng phụ kiểu demo Aurora (chỉ hiện trên điện thoại): "ngày · loại nhập" (+ tên đại lý nếu là phiếu đổi date, + số lượng khi đang tìm theo sản phẩm).
-    const __rcTypeTxt = isReturn ? 'Hoàn trả' : (type === 'Nhập đổi' ? (dateStatus === 'expired' ? 'Đổi date - hỏng, không nhập kho' : (dateStatus === 'mixed' ? 'Đổi date (2 loại)' : 'Đổi date - nhập lại kho')) : 'Nhập mới');
+    const __rcTypeTxt = isReturn ? 'Hoàn trả' : (type === 'Nhập đổi' ? (dateStatus === 'expired' ? 'Đổi date - không nhập kho' : (dateStatus === 'mixed' ? 'Đổi date (2 loại)' : 'Đổi date - nhập lại kho')) : 'Nhập mới');
     const __rcSub = [dateStr, __rcTypeTxt, (type === 'Nhập đổi' && vendor) ? __rcEsc(vendor) : '', matchQtyLabel ? ('\uD83D\uDD0E ' + __rcEsc(matchQtyLabel)) : ''].filter(Boolean).join(' \u00B7 ');
     return "\n\t\t\t\t<tr class=\"hover:bg-transparent transition-colors\">\n\t\t\t\t\t<td colspan=\"6\" class=\"p-2\">\n\t\t\t\t\t\t<div class=\"pm-rc-card flex flex-col md:flex-row md:items-center gap-1.5 md:gap-0 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-r-4 rounded-lg p-3 md:p-3 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_2px_4px_-1px_rgba(0,0,0,0.06)] transition-all hover:-translate-y-0.5\" style=\"border-left-color:#10b981 !important; border-right-color:#10b981 !important;\">\n\t\t\t\t\t\t\t<div class=\"pm-rc-r1 flex items-center gap-2 md:contents\">\n\t\t\t\t\t\t\t\t<span class=\"pm-rc-id text-[12px] md:text-[11px] font-bold text-slate-700 dark:text-slate-300 md:w-[12%] truncate md:px-2 md:text-center\">" + displayId + "</span>\n\t\t\t\t\t\t\t\t" + syncStatusBadgeHtml(syncData) + "\n\t\t\t\t\t\t\t\t<span class=\"pm-rc-date text-[11px] font-bold text-slate-700 dark:text-slate-400 md:w-[14%] md:text-center md:px-2\">" + dateStr + "</span>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t<div class=\"pm-rc-sub\">" + __rcSub + "</div>\n\t\t\t\t\t\t\t<div class=\"pm-rc-r2 flex items-center justify-between pt-1.5 mt-0.5 md:pt-0 md:mt-0 md:contents border-t md:border-t-0 border-dashed border-slate-200 dark:border-slate-700\">\n\t\t\t\t\t\t\t\t<div class=\"pm-rc-badge md:w-[26%] md:px-2 flex flex-col gap-1\">" + receiptTypeBadgeHtml(type, dateStatus, vendor, isReturn) + "" + matchHtml + "</div>\n\t\t\t\t\t\t\t\t<div class=\"pm-rc-r3 flex items-center gap-3 md:contents\">\n\t\t\t\t\t\t\t\t\t<span class=\"pm-rc-items text-[11px] text-slate-600 dark:text-slate-300 md:w-[30%] md:px-2\" style=\"text-align:left;line-height:1.35\" title=\"" + __rcText + "\">" + (__rcText || (itemCount + " SP")) + "</span>\n\t\t\t\t\t\t\t\t\t<span class=\"pm-rc-btn md:w-[12%] md:px-2\" style=\"text-align:right\">\n\t\t\t\t\t\t\t\t\t\t<button onclick=\"viewReceipt('" + docId + "')\" class=\"px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-900 dark:hover:bg-slate-600 transition-colors whitespace-nowrap\">\uD83D\uDC41 Xem</button>\n\t\t\t\t\t\t\t\t\t</span>\n\t\t\t\t\t\t\t\t\t<span class=\"pm-rc-sp md:w-[6%]\"></span>\n\t\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t\t</div>\n\t\t\t\t\t\t</div>\n\t\t\t\t\t</td>\n\t\t\t\t</tr>\n\t\t\t";
 }
@@ -12067,7 +12094,7 @@ async function exportReceiptsExcel() {
         }
         const typeLabel = (r) => {
             if (r.isReturn) return 'Hoàn trả';
-            if (r.type === 'Nhập đổi' && r.dateStatus === 'expired') return 'Đổi date - hỏng, không nhập kho';
+            if (r.type === 'Nhập đổi' && r.dateStatus === 'expired') return 'Đổi date - không nhập kho';
             if (r.type === 'Nhập đổi' && r.dateStatus === 'mixed') return 'Đổi date (2 loại)';
             if (r.type === 'Nhập đổi') return 'Đổi date - nhập lại kho';
             return 'Nhập mới';
@@ -14719,7 +14746,7 @@ function renderSellCart() {
             (i.dateSwap
                 ? "<div class=\"w-full text-center text-[10px] font-bold text-gray-400 p-1.5\">\u0110\u1ED5i date</div>" : "<input type=\"number\" value=\"" + i.price + "\" class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-right text-xs p-1.5 focus:ring-2 focus:ring-blue-400 outline-none\" onchange=\"updateCartItem(" + index + ", 'price', this.value)\">") + "\n        </td>\n        \n        <!-- G\u1ED9p chung 1 \u00F4: \u00F4 nh\u1EADp ghi ch\u00FA + n\u00FAt ch\u1ECDn tr\u1EA1ng th\u00E1i \"\u0110\u1ED5i date\" l\u1ED3ng ngay b\u00EAn\n             trong g\u00F3c ph\u1EA3i (kh\u00F4ng c\u00F2n 2 khung t\u00E1ch r\u1EDDi nh\u01B0 tr\u01B0\u1EDBc) - v\u1EEBa g\u00F5 ghi ch\u00FA v\u1EEBa\n             ch\u1ECDn tr\u1EA1ng th\u00E1i ngay tr\u00EAn c\u00F9ng 1 \u00F4, kh\u00F4ng t\u1ED1n th\u00EAm ch\u1ED7. N\u00FAt ch\u1ECDn \u0111\u01B0\u1EE3c v\u1EBD R\u00D5\n             th\u00E0nh 1 \u00F4 vu\u00F4ng bo g\u00F3c c\u00F3 vi\u1EC1n + n\u1EC1n ri\u00EAng (gi\u1ED1ng 1 n\u00FAt b\u1EA5m th\u1EADt s\u1EF1), kh\u00F4ng\n             c\u00F2n l\u00E0 icon \"tr\u00F4i n\u1ED5i\" m\u1EDD nh\u1EA1t kh\u00F3 nh\u1EADn ra nh\u01B0 tr\u01B0\u1EDBc - b\u1EA5m v\u00E0o m\u1EDF ra v\u1EABn th\u1EA5y\n             \u0111\u1EE7 ch\u1EEF \"B\u00ECnh th\u01B0\u1EDDng/C\u00F2n h\u1EA1n/H\u1EBFt h\u1EA1n\". D\u00F2ng \"Ti\u1EC1n ship\" KH\u00D4NG c\u00F3 l\u1EF1a ch\u1ECDn \u0110\u1ED5i\n             date (kh\u00F4ng \u00E1p d\u1EE5ng), ch\u1EC9 hi\u1EC7n nh\u00E3n \"Kh\u00F4ng t\u00EDnh thu\u1EBF/kho\" cho r\u00F5. -->\n        <td class=\"p-2 w-[130px] md:w-24\">" +
             (i.isShipping && !i.returnLine
-                ? "<div class=\"w-full text-center text-[9px] font-bold text-sky-500 p-1.5 leading-tight\">Kh\u00F4ng t\u00EDnh<br>thu\u1EBF/kho</div>" : "<div class=\"relative w-full\">\n                <input type=\"text\" value=\"" + (i.note || '') + "\" placeholder=\"Ghi ch\u00FA...\" \n                       class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-xs p-1.5 pr-8 focus:ring-2 focus:ring-blue-400 outline-none " + ((i.returnLine && i.returnStatus === 'bad') || i.dateSwapStatus === 'expired' ? 'text-red-600 font-bold' : '') + "\" \n                       onchange=\"updateCartItem(" + index + ", 'note', this.value)\">\n                <select class=\"sell-mode absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md border shadow-sm text-[12px] leading-none outline-none cursor-pointer appearance-none text-center p-0 flex items-center justify-center transition-colors " + (i.returnLine && i.returnStatus === 'bad' ? 'bg-red-100 border-red-300 text-red-600 dark:bg-red-500/20 dark:border-red-500/50' : i.returnLine ? 'bg-rose-100 border-rose-300 text-rose-600 dark:bg-rose-500/20 dark:border-rose-500/50' : i.dateSwapStatus === 'expired' ? 'bg-red-100 border-red-300 text-red-600 dark:bg-red-500/20 dark:border-red-500/50' : (i.dateSwap ? 'bg-amber-100 border-amber-300 text-amber-600 dark:bg-amber-500/20 dark:border-amber-500/50' : 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-slate-700 dark:border-slate-600 hover:bg-slate-300 dark:hover:bg-slate-600')) + "\" \n                        onchange=\"setCartDateSwap(" + index + ", this.value)\" \n                        title=\"B\u1EA5m \u0111\u1EC3 ch\u1ECDn: B\u00ECnh th\u01B0\u1EDDng / \u0110\u1ED5i date / Tr\u1EA3 h\u00E0ng (\u0111ang: " + (i.returnLine ? (i.returnStatus === 'ok' ? 'Trả hàng - nhập lại kho' : 'Trả hàng - không nhập kho') : (i.dateSwapStatus === 'expired' ? 'Đổi date - hỏng, không nhập kho' : (i.dateSwap ? 'Đổi date - nhập lại kho' : 'Bình thường'))) + ")\">\n                    <button type=\"button\"><span>" + (i.returnLine ? '<b class="ret-ic ' + (i.returnStatus === 'ok' ? 'ok' : 'bad') + '">↩\uFE0E</b>' : i.dateSwapStatus === 'expired' ? '⛔' : i.dateSwap ? '🔄' : '➖') + "</span></button>\n                    <option value=\"\" " + (!i.dateSwap && !i.returnLine ? 'selected' : '') + ">\u2796 B\u00ECnh th\u01B0\u1EDDng</option>\n                    <option value=\"ok\" " + (i.dateSwapStatus === 'ok' ? 'selected' : '') + ">\uD83D\uDD04 \u0110\u1ED5i date - nh\u1EADp l\u1EA1i kho</option>\n                    <option value=\"expired\" style=\"color:#dc2626\" " + (i.dateSwapStatus === 'expired' ? 'selected' : '') + ">\u26D4 \u0110\u1ED5i date - h\u1ECFng, kh\u00F4ng nh\u1EADp kho</option>\n                    <option value=\"ret_ok\" " + (i.returnLine && i.returnStatus === 'ok' ? 'selected' : '') + "><b class=\"ret-ic ok\">\u21A9\uFE0E</b> Tr\u1EA3 h\u00E0ng - nh\u1EADp l\u1EA1i kho</option>\n                    <option value=\"ret_bad\" style=\"color:#dc2626\" " + (i.returnLine && i.returnStatus === 'bad' ? 'selected' : '') + "><b class=\"ret-ic bad\">\u21A9\uFE0E</b> Tr\u1EA3 h\u00E0ng - h\u1ECFng, kh\u00F4ng nh\u1EADp kho</option>\n                </select>\n            </div>") + ("\n        </td>\n        \n        <td class=\"p-2 w-[90px] md:w-20\">\n            <div class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 rounded-lg text-right font-black text-[11px] p-1.5 " + c.chip.split(' ').filter(x => x.includes('text-')).join(' ') + "\">" + i.total.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</div>\n        </td>\n        \n        <td class=\"p-2 w-[40px] md:w-8\">\n            <button onclick=\"removeSellItem(" + index + ")\" class=\"w-full h-full min-h-[30px] flex items-center justify-center border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 rounded-lg text-red-500 hover:bg-red-500 hover:text-white font-bold transition-colors\">\u2715</button>\n        </td>\n    </tr>\n");
+                ? "<div class=\"w-full text-center text-[9px] font-bold text-sky-500 p-1.5 leading-tight\">Kh\u00F4ng t\u00EDnh<br>thu\u1EBF/kho</div>" : "<div class=\"relative w-full\">\n                <input type=\"text\" value=\"" + (i.note || '') + "\" placeholder=\"Ghi ch\u00FA...\" \n                       class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 dark:text-white rounded-lg text-xs p-1.5 pr-8 focus:ring-2 focus:ring-blue-400 outline-none " + ((i.returnLine && i.returnStatus === 'bad') || i.dateSwapStatus === 'expired' ? 'text-red-600 font-bold' : '') + "\" \n                       onchange=\"updateCartItem(" + index + ", 'note', this.value)\">\n                <select class=\"sell-mode absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md border shadow-sm text-[12px] leading-none outline-none cursor-pointer appearance-none text-center p-0 flex items-center justify-center transition-colors " + (i.returnLine && i.returnStatus === 'bad' ? 'bg-red-100 border-red-300 text-red-600 dark:bg-red-500/20 dark:border-red-500/50' : i.returnLine ? 'bg-rose-100 border-rose-300 text-rose-600 dark:bg-rose-500/20 dark:border-rose-500/50' : i.dateSwapStatus === 'expired' ? 'bg-red-100 border-red-300 text-red-600 dark:bg-red-500/20 dark:border-red-500/50' : (i.dateSwap ? 'bg-amber-100 border-amber-300 text-amber-600 dark:bg-amber-500/20 dark:border-amber-500/50' : 'bg-slate-200 border-slate-300 text-slate-500 dark:bg-slate-700 dark:border-slate-600 hover:bg-slate-300 dark:hover:bg-slate-600')) + "\" \n                        onchange=\"setCartDateSwap(" + index + ", this.value)\" \n                        title=\"B\u1EA5m \u0111\u1EC3 ch\u1ECDn: B\u00ECnh th\u01B0\u1EDDng / \u0110\u1ED5i date / Tr\u1EA3 h\u00E0ng (\u0111ang: " + (i.returnLine ? (i.returnStatus === 'ok' ? 'Trả hàng - nhập lại kho' : 'Trả hàng - không nhập kho') : (i.dateSwapStatus === 'expired' ? 'Đổi date - không nhập kho' : (i.dateSwap ? 'Đổi date - nhập lại kho' : 'Bình thường'))) + ")\">\n                    <button type=\"button\"><span>" + (i.returnLine ? '<b class="ret-ic ' + (i.returnStatus === 'ok' ? 'ok' : 'bad') + '">↩\uFE0E</b>' : i.dateSwapStatus === 'expired' ? '⛔' : i.dateSwap ? '🔄' : '➖') + "</span></button>\n                    <option value=\"\" " + (!i.dateSwap && !i.returnLine ? 'selected' : '') + ">\u2796 B\u00ECnh th\u01B0\u1EDDng</option>\n                    <option value=\"ok\" " + (i.dateSwapStatus === 'ok' ? 'selected' : '') + ">\uD83D\uDD04 \u0110\u1ED5i date - nh\u1EADp l\u1EA1i kho</option>\n                    <option value=\"expired\" style=\"color:#dc2626\" " + (i.dateSwapStatus === 'expired' ? 'selected' : '') + ">\u26D4 \u0110\u1ED5i date - kh\u00F4ng nh\u1EADp kho</option>\n                    <option value=\"ret_ok\" " + (i.returnLine && i.returnStatus === 'ok' ? 'selected' : '') + "><b class=\"ret-ic ok\">\u21A9\uFE0E</b> Tr\u1EA3 h\u00E0ng - nh\u1EADp l\u1EA1i kho</option>\n                    <option value=\"ret_bad\" style=\"color:#dc2626\" " + (i.returnLine && i.returnStatus === 'bad' ? 'selected' : '') + "><b class=\"ret-ic bad\">\u21A9\uFE0E</b> Tr\u1EA3 h\u00E0ng - h\u1ECFng, kh\u00F4ng nh\u1EADp kho</option>\n                </select>\n            </div>") + ("\n        </td>\n        \n        <td class=\"p-2 w-[90px] md:w-20\">\n            <div class=\"w-full border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 rounded-lg text-right font-black text-[11px] p-1.5 " + c.chip.split(' ').filter(x => x.includes('text-')).join(' ') + "\">" + i.total.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</div>\n        </td>\n        \n        <td class=\"p-2 w-[40px] md:w-8\">\n            <button onclick=\"removeSellItem(" + index + ")\" class=\"w-full h-full min-h-[30px] flex items-center justify-center border border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-950 rounded-lg text-red-500 hover:bg-red-500 hover:text-white font-bold transition-colors\">\u2715</button>\n        </td>\n    </tr>\n");
     }).join('');
     if (window.__sellNsxUpd) window.__sellNsxUpd();
     updateGrandTotal();
@@ -14762,7 +14789,7 @@ function setCartDateSwap(index, value) {
         item.dateSwapStatus = value; // 'ok' | 'expired'
         item.price = 0;
         item.total = 0;
-        item.note = value === 'expired' ? 'Đổi date - hỏng, không nhập kho' : 'Đổi date - nhập lại kho';
+        item.note = value === 'expired' ? 'Đổi date - không nhập kho' : 'Đổi date - nhập lại kho';
     }
     else {
         item.dateSwap = false;
@@ -19551,11 +19578,11 @@ async function viewInvoiceDetails(docId) {
         // Nếu trong Firebase là data.total thì sửa lại dòng dưới
         const total = data.grandTotal || data.total || 0;
         const customerName = data.customer || 'Khách lẻ';
-        let itemsHtml = "\n            <table class=\"w-full text-left text-sm border-collapse mt-4\">\n                <thead>\n                    <tr class=\"bg-gray-100\">\n                        <th class=\"p-2 border\">T\u00EAn SP</th>\n                        <th class=\"p-2 border\">\u0110VT</th>\n                        <th class=\"p-2 border\">SL</th>\n                        <th class=\"p-2 border\">\u0110\u01A1n gi\u00E1</th>\n                        <th class=\"p-2 border\">Th\u00E0nh ti\u1EC1n</th>\n                    </tr>\n                </thead>\n                <tbody>";
+        let itemsHtml = "\n            <table class=\"w-full text-left text-sm border-collapse mt-4\">\n                <thead>\n                    <tr class=\"bg-gray-100\">\n                        <th class=\"p-2 border\">T\u00EAn SP</th>\n                        <th class=\"p-2 border\">L\u00F4 / NSX</th>\n                        <th class=\"p-2 border\">\u0110VT</th>\n                        <th class=\"p-2 border\">SL</th>\n                        <th class=\"p-2 border\">\u0110\u01A1n gi\u00E1</th>\n                        <th class=\"p-2 border\">Th\u00E0nh ti\u1EC1n</th>\n                    </tr>\n                </thead>\n                <tbody>";
         // Kiểm tra xem data.items có tồn tại không
         if (data.items && Array.isArray(data.items)) {
             data.items.forEach(item => {
-                itemsHtml += "\n                    <tr>\n                        <td class=\"p-2 border\">" + (item.name || '') + "</td>\n                        <td class=\"p-2 border\">" + (item.unit || '') + "</td>\n                        <td class=\"p-2 border\">" + (item.qty || 0) + "</td>\n                        <td class=\"p-2 border\">" + Number(item.price || 0).toLocaleString() + "</td>\n                        <td class=\"p-2 border\">" + Number(item.total || 0).toLocaleString() + "</td>\n                    </tr>";
+                itemsHtml += "\n                    <tr>\n                        <td class=\"p-2 border\">" + (item.name || '') + "</td>\n                        <td class=\"p-2 border\" style=\"white-space:nowrap\">" + ([item.soLo ? 'Lô ' + escapeHtml(String(item.soLo)) : '', window.__rpD(item.nsx) ? 'NSX ' + window.__rpD(item.nsx) : ''].filter(Boolean).join('<br>') || '-') + "</td>\n                        <td class=\"p-2 border\">" + (item.unit || '') + "</td>\n                        <td class=\"p-2 border\">" + (item.qty || 0) + "</td>\n                        <td class=\"p-2 border\">" + Number(item.price || 0).toLocaleString() + "</td>\n                        <td class=\"p-2 border\">" + Number(item.total || 0).toLocaleString() + "</td>\n                    </tr>";
             });
         }
         itemsHtml += "</tbody></table>";
@@ -21798,7 +21825,7 @@ function debtMonthLabel(k) {
 }
 async function getCustomerDebtMonths(customerName) {
     try {
-        const snap = await db.collection('sales').where('customer', '==', customerName).limit(500).get();
+        const snap = await window.__salesWithPending(db.collection('sales').where('customer', '==', customerName).limit(500), null, null, customerName);
         const m = {};
         snap.forEach(doc => {
             const x = doc.data() || {};
@@ -22100,10 +22127,11 @@ async function getDocsByDate(collectionName, from, to) {
     const startDate = parseDateOnlyVN(from);
     const endDate = parseDateOnlyVN(to);
     endDate.setTime(endDate.getTime() + 86399999);
-    return await db.collection(collectionName)
+    const query = db.collection(collectionName)
         .where('date', '>=', startDate)
-        .where('date', '<=', endDate)
-        .get();
+        .where('date', '<=', endDate);
+    if (collectionName === 'sales') return await window.__salesWithPending(query, startDate, endDate);
+    return await window.__dget(query);
 }
 // 1. Xuất báo cáo Bán hàng
 // ===== HÀM DÙNG CHUNG: hiển thị "Xem báo cáo" NGAY TRONG TRANG (giống cách bản mẫu hiển
@@ -22230,7 +22258,7 @@ function printReportDirect(title, bodyHtml) {
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.style.cssText = 'position:fixed;inset:0;z-index:99999990;background:rgba(15,23,42,.68);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
-    modal.innerHTML = "\n        <div id=\"report-preview-panel\" style=\"width:min(1100px,100%);height:min(92vh,100%);display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,.35);\">\n            <div style=\"flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0f172a;color:#fff;\">\n                <div style=\"font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">" + safeTitle + "</div>\n                <div style=\"display:flex;gap:8px;flex-shrink:0;\">\n                    <button type=\"button\" id=\"report-preview-print-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;\">\uD83D\uDDA8 In</button>\n                    <button type=\"button\" id=\"report-preview-image-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#059669;color:#fff;font-weight:800;cursor:pointer;\">\uD83D\uDCF7 L\u01B0u \u1EA3nh</button>\n                    <button type=\"button\" id=\"report-preview-close-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#475569;color:#fff;font-weight:800;cursor:pointer;\">\u2715 \u0110\u00F3ng</button>\n                </div>\n            </div>\n            <div id=\"report-preview-content\" style=\"flex:1 1 auto;overflow:auto;padding:12px;background:#f8fafc;box-sizing:border-box;\">\n                <div style=\"max-width:100%;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;box-sizing:border-box;\">\n                    " + bodyHtml + "\n                </div>\n            </div>\n        </div>";
+    modal.innerHTML = "\n        <div id=\"report-preview-panel\" style=\"width:min(1100px,100%);height:min(92vh,100%);display:flex;flex-direction:column;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,.35);\">\n            <div style=\"flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0f172a;color:#fff;\">\n                <div style=\"font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">" + safeTitle + "</div>\n                <div style=\"display:flex;gap:8px;flex-shrink:0;\">\n                    <button type=\"button\" id=\"report-preview-print-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;\">\uD83D\uDDA8 In</button>\n                    <button type=\"button\" id=\"report-preview-image-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#059669;color:#fff;font-weight:800;cursor:pointer;\">\uD83D\uDCF7 L\u01B0u \u1EA3nh</button>\n                    <button type=\"button\" id=\"report-preview-zalo-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#0068ff;color:#fff;font-weight:800;cursor:pointer;\">💬 Zalo</button>\n                    <button type=\"button\" id=\"report-preview-close-btn\" style=\"border:0;border-radius:9px;padding:8px 12px;background:#475569;color:#fff;font-weight:800;cursor:pointer;\">\u2715 \u0110\u00F3ng</button>\n                </div>\n            </div>\n            <div id=\"report-preview-content\" style=\"flex:1 1 auto;overflow:auto;padding:12px;background:#f8fafc;box-sizing:border-box;\">\n                <div style=\"max-width:100%;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;box-sizing:border-box;\">\n                    " + bodyHtml + "\n                </div>\n            </div>\n        </div>";
     document.body.appendChild(modal);
     document.body.style.overflow = 'hidden';
     // Giao diện xem báo cáo: ưu tiên bảng dễ đọc, cột cố định, chữ không tràn.
@@ -22339,9 +22367,9 @@ function printReportDirect(title, bodyHtml) {
     document.getElementById('report-preview-close-btn').onclick = cleanupModal;
     document.getElementById('report-preview-print-btn').onclick = printFromModal;
     // Chụp ảnh trực tiếp từ vùng XEM báo cáo để ảnh giữ đúng bố cục đang nhìn thấy.
-    document.getElementById('report-preview-image-btn').onclick = async () => {
+    const captureReport = async (share) => {
         const target = document.getElementById('report-preview-content');
-        const imageBtn = document.getElementById('report-preview-image-btn');
+        const imageBtn = document.getElementById(share ? 'report-preview-zalo-btn' : 'report-preview-image-btn');
         if (!target)
             return;
         let clone = null;
@@ -22384,8 +22412,9 @@ function printReportDirect(title, bodyHtml) {
                     cell.style.color = '#111827';
                 }
             });
+            window.__decorateReportClone(clone);
             // Tăng độ phân giải ảnh để chữ nhỏ và các con số không bị mờ.
-            const captureScale = Math.min(4, Math.max(2.5, (window.devicePixelRatio || 1) * 2));
+            const captureScale = Math.min(4, Math.max(3, (window.devicePixelRatio || 1) * 2));
             const canvas = await html2canvas(clone, {
                 scale: captureScale,
                 backgroundColor: '#f8fafc',
@@ -22401,7 +22430,8 @@ function printReportDirect(title, bodyHtml) {
             const stamp = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 19).replace(/[T:]/g, '-'); // giờ VN
             link.download = 'BaoCao-' + stamp + '.png';
             link.href = canvas.toDataURL('image/png');
-            link.click();
+            if (share) window.__shareReportImage(canvas, link.download);
+            else link.click();
         }
         catch (err) {
             console.error('Lỗi chụp ảnh báo cáo:', err);
@@ -22411,14 +22441,78 @@ function printReportDirect(title, bodyHtml) {
             if (clone && clone.parentNode)
                 clone.parentNode.removeChild(clone);
             imageBtn.disabled = false;
-            imageBtn.textContent = '📷 Lưu ảnh';
+            imageBtn.textContent = share ? '💬 Zalo' : '📷 Lưu ảnh';
         }
     };
+    document.getElementById('report-preview-image-btn').onclick = () => captureReport(false);
+    document.getElementById('report-preview-zalo-btn').onclick = () => captureReport(true);
     modal.addEventListener('click', (e) => { if (e.target === modal)
         cleanupModal(); });
     document.addEventListener('keydown', onKeyDown);
 }
 
+// V401: trang trí bản chụp báo cáo + giữ đúng ô gộp (rowspan).
+window.__decorateReportClone = function (root) {
+    const set = (el, o) => Object.keys(o).forEach(k => el.style.setProperty(k, o[k], 'important'));
+    const clear = c => !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)';
+    // html2canvas vẽ nền của <tr> đè lên ô gộp -> chuyển nền từ hàng xuống từng ô.
+    root.querySelectorAll('tr').forEach(tr => {
+        const bg = getComputedStyle(tr).backgroundColor;
+        if (clear(bg)) return;
+        Array.from(tr.cells).forEach(td => { if (clear(getComputedStyle(td).backgroundColor)) set(td, { 'background-color': bg }); });
+        set(tr, { background: 'transparent' });
+    });
+    root.querySelectorAll('th,td').forEach(c => set(c, { 'border-color': '#8094b8' }));
+    root.querySelectorAll('th').forEach(th => {
+        const t = th.textContent.trim().toLowerCase();
+        const color = t === 'xuất' || t.startsWith('đổi') ? '#c2410c' : t.startsWith('nhập') ? '#15803d' : t.startsWith('tồn') ? '#1d4ed8' : '#1e3a5f';
+        set(th, { 'background-color': '#dbe8ff', color });
+    });
+    root.querySelectorAll('td[colspan]').forEach(td => {
+        const bg = getComputedStyle(td).backgroundColor;
+        if (bg === 'rgb(255, 249, 196)') set(td, { 'background-color': '#f5e6ff', color: '#86198f' });
+    });
+    // V403: giữ đúng bề rộng như khi xem, dòng thấp hơn để ảnh ngắn lại.
+    root.querySelectorAll('table').forEach(t => set(t, { 'font-size': '12px' }));
+    root.querySelectorAll('th,td').forEach(c => {
+        set(c, { 'border-color': '#475569', 'border-width': '1px', 'font-size': '12px', padding: '4px', 'line-height': '1.2' });
+        if (c.tagName === 'TD' && !c.hasAttribute('colspan')) set(c, { color: '#000' });
+    });
+    const title = root.querySelector('h1,h2');
+    root.querySelectorAll('h2,h3,h4').forEach(h => { if (h !== title) set(h, { color: '#1d4ed8', 'font-weight': '800', margin: '10px 0 6px' }); });
+    if (title) {
+        const sub = title.nextElementSibling && title.nextElementSibling.tagName !== 'TABLE' ? title.nextElementSibling : null;
+        const head = document.createElement('div');
+        head.style.cssText = 'background:linear-gradient(90deg,#312e81,#2563eb,#0ea5e9);border-radius:14px;padding:8px 14px;margin:0 0 10px;text-align:center;';
+        title.parentNode.insertBefore(head, title);
+        head.appendChild(title);
+        set(title, { background: '#fde047', color: '#1e1b4b', 'border-radius': '14px', padding: '4px 12px 8px', margin: '0', 'font-size': '20px', 'font-weight': '800', 'text-align': 'center' });
+        if (sub) { head.appendChild(sub); set(sub, { color: '#fff', 'font-weight': '700', 'font-size': '13px', margin: '5px 0 0', 'text-align': 'center' }); }
+    }
+};
+window.__shareReportImage = function (canvas, name) {
+    const top = () => { const c = Swal.getContainer(); if (c) c.style.zIndex = '2147483647'; };
+    canvas.toBlob(async blob => {
+        if (!blob) return Swal.fire({ icon: 'error', title: 'Không tạo được ảnh', didOpen: top });
+        const file = new File([blob], name, { type: 'image/png' });
+        const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+        const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+            try { return await navigator.share({ files: [file] }); }
+            catch (e) {
+                if (e && e.name === 'AbortError') return;
+                const r = await Swal.fire({ icon: 'success', title: 'Ảnh đã sẵn sàng', confirmButtonText: 'Chia sẻ Zalo', confirmButtonColor: '#0068ff', showCancelButton: true, cancelButtonText: 'Đóng', didOpen: top });
+                if (r.isConfirmed) navigator.share({ files: [file] }).catch(save);
+                return;
+            }
+        }
+        let copied = false;
+        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (e) { }
+        save();
+        const r = await Swal.fire({ icon: 'info', title: 'Gửi qua Zalo', html: copied ? 'Đã <b>sao chép ảnh</b> và lưu vào máy.<br>Mở khung chat Zalo rồi bấm <b>Ctrl+V</b>.' : 'Đã lưu ảnh vào máy.<br>Mở Zalo rồi đính kèm ảnh vừa lưu.', confirmButtonText: 'Mở Zalo Web', confirmButtonColor: '#0068ff', showCancelButton: true, cancelButtonText: 'Đóng', didOpen: top });
+        if (r.isConfirmed) window.open('https://chat.zalo.me', '_blank');
+    }, 'image/png');
+};
 function openReportPreviewWindow(title, subtitle, headers, rows, totalRowHtml, aligns, mergeCol) {
     printReportDirect(title, reportPrintTableHtml(title, subtitle, headers, rows, totalRowHtml, aligns, mergeCol));
 }
@@ -22467,7 +22561,7 @@ function receiptTypeLabelPlain(type, dateStatus, isReturn) {
     if (type !== 'Nhập đổi')
         return 'Nhập mới';
     if (dateStatus === 'expired')
-        return 'Đổi date — Hỏng, không nhập kho';
+        return 'Đổi date — Không nhập kho';
     if (dateStatus === 'mixed')
         return 'Đổi date (còn hạn + hết hạn)';
     return 'Đổi date — Nhập lại kho';
@@ -22892,6 +22986,21 @@ function openGroupedInventoryReportPreview(title, subtitle, headers, groupedRows
 // Nếu listener chưa sẵn sàng thì mới khởi tạo nó; sau đó trả về bản sao để hàm báo cáo có thể
 // canonicalize mà không làm thay đổi map realtime đang dùng cho Trang Bán hàng.
 async function getCurrentStockMapForReportFast() {
+    // V400: còn hóa đơn tạm -> tồn = bộ đếm trên máy + phần chưa đồng bộ (đúng cả sau khi tải lại trang).
+    try {
+        const pend = await window.__pendingLocalStockDelta();
+        if (Object.keys(pend).length) {
+            const map = {};
+            (await window.__dget(db.collection('stock_counters'))).forEach(doc => {
+                const d = doc.data();
+                if (d && d.name) map[d.name] = parseFloat(d.qty || 0);
+            });
+            if (Object.keys(map).length) {
+                Object.keys(pend).forEach(n => { map[n] = (map[n] || 0) + pend[n]; });
+                return map;
+            }
+        }
+    } catch (e) { console.warn('Không tính được tồn chờ đồng bộ:', e); }
     if (!window.baseInventoryMap || !Object.keys(window.baseInventoryMap).length) {
         if (typeof calculateAllStock === 'function') await calculateAllStock();
     }
@@ -22916,8 +23025,8 @@ async function viewInventoryReport() {
         gapFrom.setSeconds(gapFrom.getSeconds() + 1);
         const fetchRange = async (f, t) => {
             const [__r, __s] = await Promise.all([
-                db.collection('receipts').where('date', '>=', f).where('date', '<=', t).get(),
-                db.collection('sales').where('date', '>=', f).where('date', '<=', t).get()
+                window.__receiptsWithPending(db.collection('receipts').where('date', '>=', f).where('date', '<=', t), f, t),
+                window.__salesWithPending(db.collection('sales').where('date', '>=', f).where('date', '<=', t), f, t)
             ]);
             return await window.__withStocktakes(__r, __s, f, t); // + kiểm kê kho
         };
@@ -23074,8 +23183,8 @@ async function exportInventory() {
         gapFrom.setSeconds(gapFrom.getSeconds() + 1);
         const fetchRange = async (f, t) => {
             const [__r, __s] = await Promise.all([
-                db.collection('receipts').where('date', '>=', f).where('date', '<=', t).get(),
-                db.collection('sales').where('date', '>=', f).where('date', '<=', t).get()
+                window.__receiptsWithPending(db.collection('receipts').where('date', '>=', f).where('date', '<=', t), f, t),
+                window.__salesWithPending(db.collection('sales').where('date', '>=', f).where('date', '<=', t), f, t)
             ]);
             return await window.__withStocktakes(__r, __s, f, t); // + kiểm kê kho
         };
@@ -23573,9 +23682,9 @@ async function exportFullReport() {
         // ĐỌC DỮ LIỆU TỪ NGÀY ĐẦU TIÊN ĐẾN HẾT NGÀY KẾT THÚC
         // Cách này đảm bảo tính đúng NXT mà vẫn nhẹ hơn nhiều so với việc không có điều kiện gì
         const [salesSnap, receiptsSnap, prodSnap] = await Promise.all([
-            db.collection('sales').where('date', '<=', toDate).get(),
-            db.collection('receipts').where('date', '<=', toDate).get(),
-            db.collection('production').get()
+            window.__salesWithPending(db.collection('sales').where('date', '<=', toDate), null, toDate),
+            window.__receiptsWithPending(db.collection('receipts').where('date', '<=', toDate), null, toDate),
+            window.__dget(db.collection('production'))
         ]);
         let inventory = {};
         let orderList = []; // Mảng này sẽ lưu tên sản phẩm theo thứ tự xuất hiện lần đầu
@@ -23689,7 +23798,7 @@ async function exportFullReport() {
                     // Tổng hoá đơn phải nằm ở dòng HÀNG CÓ TIỀN; nếu có dòng Đổi date
                     // (giá 0) ở cuối hoá đơn thì tuyệt đối không đưa tổng sang dòng đó.
                     // Chỉ bôi đậm phần SỐ TIỀN, không bôi đậm chữ "Tổng HĐ:".
-                    let noteFinal = i.note || "";
+                    let noteFinal = String(i.note || "").replace(/(Đổi date\s*[-—]\s*)hỏng,\s*k/gi, "$1k");
                     if (isMultiProduct && idx === totalNoteTargetIdx) {
                         const invoiceTotal = parseFloat(d.total || 0);
                         const invoiceTotalText = "" + invoiceTotal.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "\u0111";
@@ -23713,7 +23822,7 @@ async function exportFullReport() {
                         dDateStr,
                         d.id || doc.id || '',
                         window.__rpCust(d),
-                        i.isShipping ? ('🚚 ' + i.name) : i.name + window.__rpLot(i),
+                        i.isShipping ? ('🚚 ' + i.name) : i.name,
                         i.unit || '',
                         qty,
                         price,
@@ -23874,8 +23983,55 @@ async function exportFullReport() {
         // tác "Merge & Center" trong Excel, đúng như ảnh mẫu người dùng gửi. Gộp theo "Số
         // phiếu" (định danh chính xác 1 hoá đơn) thay vì chỉ theo tên KH như trước, để không
         // gộp nhầm 2 hoá đơn RIÊNG của cùng 1 khách mua vào 2 lần khác nhau trong kỳ.
-        mergeExcelColumnByConsecutiveValue(sheet, 2, salesDataStartRow, sheet.rowCount);
-        mergeExcelColumnByConsecutiveValue(sheet, 3, salesDataStartRow, sheet.rowCount);
+        // V404: gộp ô Ngày theo từng phiếu; Ngày + Số phiếu luôn căn giữa.
+        const salesLastRow = sheet.rowCount;
+        const dateGroups = [];
+        for (let r = salesDataStartRow, start = r; r <= salesLastRow; r++) {
+            const no = sheet.getCell(r, 2).value;
+            if (r === salesLastRow || !no || sheet.getCell(r + 1, 2).value !== no) {
+                if (r > start) dateGroups.push([start, r]);
+                start = r + 1;
+            }
+        }
+        mergeExcelColumnByConsecutiveValue(sheet, 2, salesDataStartRow, salesLastRow);
+        mergeExcelColumnByConsecutiveValue(sheet, 3, salesDataStartRow, salesLastRow);
+        dateGroups.forEach(([a, b]) => sheet.mergeCells(a, 1, b, 1));
+        // V407: gộp Ghi chú của các dòng CÓ TIỀN trong phiếu (dòng đổi date 0đ để riêng).
+        const paid = r => Number(sheet.getCell(r, 8).value) > 0;
+        dateGroups.forEach(([a, b]) => {
+            for (let r = a; r <= b; r++) {
+                if (!paid(r)) continue;
+                let end = r;
+                while (end < b && paid(end + 1)) end++;
+                if (end > r) {
+                    const notes = [];
+                    for (let k = r; k <= end; k++) { const v = sheet.getCell(k, 9).value; if (v) notes.push(v); }
+                    // Nhiều ghi chú -> nối chung vào 1 ô để không mất chữ nào.
+                    const value = notes.length > 1
+                        ? { richText: notes.flatMap((v, n) => (n ? [{ text: ' | ' }] : []).concat(v.richText || [{ text: String(v) }])) }
+                        : (notes[0] || '');
+                    sheet.getCell(r, 9).value = value;
+                    sheet.mergeCells(r, 9, end, 9);
+                    sheet.getCell(r, 9).alignment = { vertical: 'middle', wrapText: true };
+                }
+                r = end;
+            }
+        });
+        for (let r = salesDataStartRow; r <= salesLastRow; r++) {
+            const cell = sheet.getCell(r, 9);
+            if (cell.isMerged && cell.master.address !== cell.address) continue;
+            const v = cell.value;
+            if (!v) continue;
+            const parts = window.__noteParts(v.richText ? v.richText.map(p => p.text).join('') : v);
+            if (!parts.some(p => p.color)) continue;
+            cell.value = { richText: parts.map(p => ({ text: p.text, font: Object.assign({ name: 'Calibri', size: p.total ? 16 : 12 }, p.color ? { bold: true, color: { argb: 'FF' + p.color } } : {}) })) };
+        }
+        for (let r = salesDataStartRow; r <= salesLastRow; r++) {
+            sheet.getCell(r, 3).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        }
+        for (let r = salesDataStartRow; r <= salesLastRow; r++) {
+            [1, 2].forEach(col => { sheet.getCell(r, col).alignment = { horizontal: 'center', vertical: 'middle' }; });
+        }
         // II. NXT
         sheet.addRow([]);
         // Cột "Ghi chú" (tên KH đổi date/hoàn trả) LUÔN hiển thị cố định ở Phần II (không ẩn
@@ -24107,9 +24263,9 @@ async function viewFullReport() {
         const toDate = parseDateOnlyVN(toVal);
         toDate.setTime(toDate.getTime() + 86399999);
         const [salesSnap, receiptsSnap, prodSnap] = await Promise.all([
-            db.collection('sales').where('date', '<=', toDate).get(),
-            db.collection('receipts').where('date', '<=', toDate).get(),
-            db.collection('production').get()
+            window.__salesWithPending(db.collection('sales').where('date', '<=', toDate), null, toDate),
+            window.__receiptsWithPending(db.collection('receipts').where('date', '<=', toDate), null, toDate),
+            window.__dget(db.collection('production'))
         ]);
         let inventory = {};
         let orderList = [];
@@ -24220,7 +24376,7 @@ async function viewFullReport() {
                     // Tổng hoá đơn phải nằm ở dòng HÀNG CÓ TIỀN; nếu có dòng Đổi date
                     // (giá 0) ở cuối hoá đơn thì tuyệt đối không đưa tổng sang dòng đó.
                     // Chỉ bôi đậm phần SỐ TIỀN, không bôi đậm chữ "Tổng HĐ:".
-                    let noteFinal = i.note || "";
+                    let noteFinal = String(i.note || "").replace(/(Đổi date\s*[-—]\s*)hỏng,\s*k/gi, "$1k");
                     if (isMultiProduct && idx === totalNoteTargetIdx) {
                         const invoiceTotal = parseFloat(d.total || 0);
                         const invoiceTotalText = "" + invoiceTotal.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "\u0111";
@@ -24239,7 +24395,7 @@ async function viewFullReport() {
                                 ] };
                         }
                     }
-                    salesData.push([dDateStr, d.id || doc.id || '', window.__rpCust(d), i.isShipping ? ('🚚 ' + i.name) : i.name + window.__rpLot(i), i.unit || '', qty, price, thanhTienCoThue, noteFinal]);
+                    salesData.push([dDateStr, d.id || doc.id || '', window.__rpCust(d), i.isShipping ? ('🚚 ' + i.name) : i.name, i.unit || '', qty, price, thanhTienCoThue, noteFinal]);
                 }
             });
         });
@@ -24313,16 +24469,17 @@ async function viewFullReport() {
             // Ghi chú có thể là Rich Text object (dùng cho ExcelJS để in đậm số tiền).
             // Khi xem báo cáo trên màn hình, không thể nối object trực tiếp vì sẽ thành
             // "[object Object]". Chuyển Rich Text về chuỗi hiển thị đầy đủ.
-            const noteDisplay = (r[8] && typeof r[8] === 'object' && Array.isArray(r[8].richText))
+            const noteDisplay = window.__noteHtml((r[8] && typeof r[8] === 'object' && Array.isArray(r[8].richText))
                 ? r[8].richText.map(part => part && part.text != null ? String(part.text) : '').join('')
-                : (r[8] == null ? '' : String(r[8]));
+                : (r[8] == null ? '' : String(r[8])));
             const phieuCellHtml = salesMerge.skip.has(rIdx) ? '' :
                 (salesMerge.rowSpan[rIdx] > 1
                     ? "<td rowspan=\"" + salesMerge.rowSpan[rIdx] + "\" style=\"" + td + "text-align:center;vertical-align:middle;font-weight:bold;\">" + r[1] + "</td>" : "<td style=\"" + td + "text-align:center;\">" + r[1] + "</td>");
             const custCellHtml = custMerge.skip.has(rIdx) ? '' :
                 (custMerge.rowSpan[rIdx] > 1
                     ? "<td rowspan=\"" + custMerge.rowSpan[rIdx] + "\" style=\"" + tdWrap + "text-align:left;vertical-align:middle;font-weight:800;\">" + r[2] + "</td>" : "<td style=\"" + tdWrap + "font-weight:800;\">" + r[2] + "</td>");
-            return "<tr style=\"" + rowBg + "\"><td style=\"" + td + "text-align:center;white-space:nowrap;\">" + dd + "-" + m + "-" + y + "</td>" + phieuCellHtml + "" + custCellHtml + "<td style=\"" + tdWrap + "\">" + r[3] + "</td><td style=\"" + td + "text-align:center;\">" + r[4] + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + r[5] + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[6]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[7]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + tdWrap + "\">" + noteDisplay + "</td></tr>";
+            const dateCellHtml = salesMerge.skip.has(rIdx) ? '' : "<td rowspan=\"" + (salesMerge.rowSpan[rIdx] || 1) + "\" style=\"" + td + "text-align:center;vertical-align:middle;white-space:nowrap;\">" + dd + "-" + m + "-" + y + "</td>";
+            return "<tr style=\"" + rowBg + "\">" + dateCellHtml + phieuCellHtml + "" + custCellHtml + "<td style=\"" + tdWrap + "\">" + r[3] + "</td><td style=\"" + td + "text-align:center;\">" + r[4] + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + r[5] + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[6]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[7]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + tdWrap + "\">" + noteDisplay + "</td></tr>";
         }).join('') || "<tr><td colspan=\"9\" style=\"" + td + "text-align:center;color:#888;\">Kh\u00F4ng c\u00F3 d\u1EEF li\u1EC7u</td></tr>";
         const nhomMap = new Map();
         const thuTuNhom = THU_TU_HIEN_THI_NHOM.concat(['KHÁC']); // Thứ tự HIỂN THỊ - tách riêng khỏi thứ tự khớp nhóm
@@ -24572,10 +24729,10 @@ async function calcCustomerDebtData(from, to) {
     toDate.setTime(toDate.getTime() + 86399999);
     if (fromDate > toDate) throw new Error('Từ ngày không được lớn hơn Đến ngày.');
     const [salesSnap, historySnap, openSnap, returnsSnap] = await Promise.all([
-        db.collection('sales').where('date', '<=', toDate).get(),
-        db.collection('debt_history').get(),
-        db.collection('opening_balances').get(),
-        db.collection('returns').where('date', '<=', toDate).get().catch(() => ({ docs: [] }))
+        window.__salesWithPending(db.collection('sales').where('date', '<=', toDate), null, toDate),
+        window.__dget(db.collection('debt_history')),
+        window.__dget(db.collection('opening_balances')),
+        window.__dget(db.collection('returns').where('date', '<=', toDate)).catch(() => ({ docs: [] }))
     ]);
     const reportData = {};
     const allNames = new Set();
@@ -31202,9 +31359,9 @@ window.showCustomerProfile=async function(customerId,customerName){
     const customerNameSafe=c.name||customerName||'';
     try{
         const [salesSnap,returnsSnap,debtSnap]=await Promise.all([
-            db.collection('sales').where('customer','==',customerNameSafe).limit(500).get(),
-            db.collection('returns').where('customer','==',customerNameSafe).limit(500).get(),
-            db.collection('debt_history').where('customerId','==',customerId).limit(500).get()
+            window.__salesWithPending(db.collection('sales').where('customer','==',customerNameSafe).limit(500), null, null, customerNameSafe),
+            window.__dget(db.collection('returns').where('customer','==',customerNameSafe).limit(500)),
+            window.__dget(db.collection('debt_history').where('customerId','==',customerId).limit(500))
         ]);
         const sales=[...salesSnap.docs].map(d=>({id:d.id,...d.data(),__docId:d.id})).sort((a,b)=>(__coerceDateVN(b.date||b.ngay||b.createdAt||b.timestamp)?.getTime()||0)-(__coerceDateVN(a.date||a.ngay||a.createdAt||a.timestamp)?.getTime()||0));
         const returns=[...returnsSnap.docs].map(d=>({id:d.id,...d.data()})).sort((a,b)=>(__coerceDateVN(b.date||b.ngay||b.createdAt||b.timestamp)?.getTime()||0)-(__coerceDateVN(a.date||a.ngay||a.createdAt||a.timestamp)?.getTime()||0));
@@ -32256,6 +32413,26 @@ html body #page-sell#page-sell #sell-discount-row .sell-total-card:not(#_a):not(
 <script id="v360-rp">
 window.__rpD = function (v) { var m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 window.__rpCust = function (d) { var x = [d.address, d.phone].map(function (v) { return String(v || '').trim(); }).filter(Boolean).join(' - '); return (d.customer || 'Khách lẻ') + (x ? ' (' + x + ')' : ''); };
+// V408: làm nổi tổng tiền và các ghi chú thanh toán / giao hàng.
+window.__noteParts = function (text) {
+  var src = String(text || '').normalize('NFC'), out = [], last = 0, m;
+  var re = /(Tổng HĐ:\s*)([\d.,]+\s*đ)|(đã\s*tt(?:\s*tm)?|đã\s*thanh\s*toán)|(đã\s*ck|đã\s*chuyển\s*khoản)|((?:doanh\s*)ship)|((?:viettel\s*)?(?:thu\s*)?cod)/gi;
+  while ((m = re.exec(src))) {
+    if (m.index > last) out.push({ text: src.slice(last, m.index) });
+    if (m[2]) out.push({ text: m[1], color: 'B91C1C' }, { text: m[2], color: 'DC0000', total: true });
+    else out.push({ text: m[0], color: m[3] ? '15803D' : m[4] ? '1D4ED8' : m[5] ? 'C2410C' : '7E22CE' });
+    last = re.lastIndex;
+  }
+  if (last < src.length) out.push({ text: src.slice(last) });
+  return out;
+};
+window.__noteHtml = function (text) {
+  return window.__noteParts(text).map(function (p) {
+    var t = p.text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    if (!p.color) return t;
+    return '<span style="color:#' + p.color + ';font-weight:900;' + (p.total ? 'font-size:1.3em;white-space:nowrap;' : '') + '">' + t + '</span>';
+  }).join('');
+};
 window.__rpLot = function (i) {
   var p = [], nsx = window.__rpD(i.nsx);
   if (i.soLo) p.push('Lô: ' + i.soLo);
@@ -37893,3 +38070,12 @@ window.addEventListener('load',function(){
 </script>
 
 <style id="v399-login">@layer v399lg{html body #login-screen#login-screen .lg-card{display:grid!important;grid-template-columns:1fr 1fr!important;width:min(920px,100%)!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;padding:0!important;gap:0!important;border-radius:28px!important;background:#fff!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:0 40px 90px -30px rgba(5,10,40,.75)!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-brand{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;padding:28px 34px!important;margin:0!important;border:0!important;background:radial-gradient(90% 60% at 50% 16%,#2c55b8 0%,transparent 70%),linear-gradient(170deg,#16296b,#0a1236)!important;color:#fff!important}html body #login-screen#login-screen .lg-logo{margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important}html body #login-screen#login-screen .lg-ico{width:230px!important;height:auto!important;max-width:100%!important}html body #login-screen#login-screen .lg-sub{margin:8px 0 18px!important;font-size:14px!important;color:#c3d0f5!important;text-align:center!important}html body #login-screen#login-screen .lg-live{display:flex!important;flex-wrap:nowrap!important;height:auto!important;min-height:0!important;max-height:none!important;flex:none!important;flex-direction:column!important;align-items:center!important;width:100%!important;margin:0!important;padding:16px 0 0!important;gap:8px!important;background:none!important;border:0!important;border-top:1px solid rgba(255,214,120,.35)!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-live-time{font-size:66px!important;line-height:1!important;font-weight:800!important;letter-spacing:-.02em!important;font-variant-numeric:tabular-nums!important;color:#ffd978!important;background:none!important;-webkit-text-fill-color:#ffd978!important;text-shadow:0 6px 24px rgba(255,190,60,.28)!important;padding:0!important;border:0!important;margin:0!important}html body #login-screen#login-screen .lg-live-time small{font-size:22px!important;font-weight:700!important;color:#9fb2ea!important;-webkit-text-fill-color:#9fb2ea!important;margin-left:4px!important;text-shadow:none!important}html body #login-screen#login-screen .lg-live-date{display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important;margin:0!important;padding:0!important;border:0!important;font-size:14px!important;font-weight:600!important;color:#e8eeff!important}html body #login-screen#login-screen .lg-live-date *{color:#e8eeff!important;background:none!important;box-shadow:none!important;border:0!important;-webkit-text-fill-color:#e8eeff!important;text-shadow:none!important}html body #login-screen#login-screen #lg-lunar{font-size:12.5px!important;opacity:.75!important}html body #login-screen#login-screen .lg-live-wx{display:grid!important;height:auto!important;min-height:0!important;flex:none!important;grid-template-rows:auto!important;grid-template-columns:auto auto 1fr!important;align-items:center!important;column-gap:12px!important;width:100%!important;margin:8px 0 0!important;padding:10px 16px!important;border:0!important;border-radius:18px!important;background:rgba(255,255,255,.09)!important}html body #login-screen#login-screen .lg-live-wx *{color:#e8eeff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}html body #login-screen#login-screen .lg-wx-ico{font-size:28px!important}html body #login-screen#login-screen .lg-wx-temp{font-size:28px!important;font-weight:800!important}html body #login-screen#login-screen .lg-wx-desc{display:flex!important;flex-wrap:wrap!important;column-gap:10px!important;justify-content:flex-end!important;text-align:right!important;font-size:12px!important}html body #login-screen#login-screen .lg-wx-desc b{flex:0 0 100%!important;font-size:13.5px!important}html body #login-screen#login-screen .lg-wx-desc span{display:inline!important;font-size:12px!important;margin:0!important;opacity:.85!important}html body #login-screen#login-screen .lg-live-wx>*{grid-row:1!important;grid-column:auto!important;margin:0!important}html body #login-screen#login-screen .lg-formcol{display:flex!important;flex-direction:column!important;justify-content:center!important;padding:40px 44px!important;background:#fff!important;border:0!important}html body #login-screen#login-screen .lg-welcome{display:flex!important;align-items:center!important;gap:12px!important;margin:0 0 28px!important;padding:0!important;border:0!important;background:none!important}html body #login-screen#login-screen .lg-welcome::after{display:none!important}html body #login-screen#login-screen .lg-wel-ico{font-size:34px!important;background:none!important;border:0!important;box-shadow:none!important;width:auto!important;height:auto!important;padding:0!important}html body #login-screen#login-screen .lg-greet{font-size:28px!important;line-height:1.15!important;font-weight:800!important;margin:0!important;color:#14204d!important;-webkit-text-fill-color:#14204d!important;background:none!important;text-shadow:none!important}html body #login-screen#login-screen .lg-greet-sub{font-size:13.5px!important;margin:4px 0 0!important;color:#5b6689!important;text-shadow:none!important}html body #login-screen#login-screen .lg-head{display:none!important}html body #login-screen#login-screen .lg-label{display:block!important;margin:0 0 6px!important;font-size:13px!important;font-weight:700!important;color:#38446b!important;text-shadow:none!important}html body #login-screen#login-screen .lg-field{position:relative!important;margin:0 0 16px!important}html body #login-screen#login-screen .lg-field input{height:52px!important;border-radius:14px!important;border:1.5px solid #d5dbee!important;background:#f5f7fd!important;color:#14204d!important;-webkit-text-fill-color:#14204d!important;box-shadow:none!important;font-size:15px!important;backdrop-filter:none!important}html body #login-screen#login-screen .lg-field input:focus{border-color:#2f62d9!important;background:#fff!important;box-shadow:0 0 0 4px rgba(47,98,217,.18)!important;outline:none!important}html body #login-screen#login-screen .lg-field input::placeholder{color:#8a93b4!important;-webkit-text-fill-color:#8a93b4!important}html body #login-screen#login-screen .lg-field>svg{color:#6b77a3!important}html body #login-screen#login-screen .lg-eye{color:#6b77a3!important;background:none!important;border:0!important;box-shadow:none!important}html body #login-screen#login-screen .lg-eye svg{color:#6b77a3!important}html body #login-screen#login-screen .lg-btn{height:54px!important;border-radius:14px!important;border:0!important;background:linear-gradient(180deg,#ffdc7a,#f2ab1c)!important;color:#2a1c00!important;-webkit-text-fill-color:#2a1c00!important;font-size:16px!important;font-weight:800!important;box-shadow:0 14px 26px -14px rgba(226,150,10,.9)!important;text-shadow:none!important}html body #login-screen#login-screen .lg-btn svg{color:#2a1c00!important}html body #login-screen#login-screen .lg-btn::before{display:none!important}html body #login-screen#login-screen .lg-btn::after{display:none!important}html body #login-screen#login-screen .lg-foot{margin:20px 0 0!important;font-size:11.5px!important;text-align:center!important;color:#7a84a6!important;text-shadow:none!important}html.dark body #login-screen#login-screen .lg-card{background:#111936!important;border-color:rgba(255,255,255,.16)!important}html.dark body #login-screen#login-screen .lg-formcol{background:#111936!important}html.dark body #login-screen#login-screen .lg-greet{color:#fff!important;-webkit-text-fill-color:#fff!important}html.dark body #login-screen#login-screen .lg-greet-sub{color:#a9b4da!important}html.dark body #login-screen#login-screen .lg-label{color:#c6cff0!important}html.dark body #login-screen#login-screen .lg-field input{background:#1a2449!important;border-color:#313e70!important;color:#fff!important;-webkit-text-fill-color:#fff!important}html.dark body #login-screen#login-screen .lg-field input:focus{background:#1d2952!important;border-color:#6f9bff!important}html.dark body #login-screen#login-screen .lg-foot{color:#8b96be!important}@media (max-width:767px){html body #login-screen#login-screen .lg-card{grid-template-columns:1fr!important;width:min(420px,100%)!important}html body #login-screen#login-screen .lg-brand{padding:18px 22px 16px!important}html body #login-screen#login-screen .lg-ico{width:150px!important}html body #login-screen#login-screen .lg-sub{display:none!important}html body #login-screen#login-screen .lg-live{padding-top:10px!important;gap:4px!important}html body #login-screen#login-screen .lg-live-time{font-size:46px!important}html body #login-screen#login-screen .lg-live-wx{margin-top:4px!important;padding:6px 14px!important}html body #login-screen#login-screen .lg-formcol{padding:22px 22px 18px!important}html body #login-screen#login-screen .lg-welcome{margin-bottom:16px!important}html body #login-screen#login-screen .lg-greet{font-size:22px!important}}}</style>
+<style id="v402-login-fields">@layer v399lg{
+html body #login-screen#login-screen .lg-label{display:none!important}
+html body #login-screen#login-screen .lg-field{margin:0 0 14px!important}
+html body #login-screen#login-screen .lg-field input#login-username,html body #login-screen#login-screen .lg-field input#login-password{width:100%!important;height:48px!important;padding:0 46px 0 18px!important;border-radius:999px!important;border:2px solid #e2dcfa!important;background:linear-gradient(135deg,#eeeafd 0%,#f8f7ff 60%,#eef7ff 100%)!important;box-shadow:inset 0 4px 9px rgba(110,92,190,.30),inset 0 -2px 3px #fff,0 1px 0 #fff!important;color:#202747!important;-webkit-text-fill-color:#202747!important;font-size:14px!important;font-weight:700!important}
+html body #login-screen#login-screen .lg-field input#login-username::placeholder,html body #login-screen#login-screen .lg-field input#login-password::placeholder{color:#6f66a8!important;-webkit-text-fill-color:#6f66a8!important;font-weight:600!important}
+html body #login-screen#login-screen .lg-field input#login-username:focus,html body #login-screen#login-screen .lg-field input#login-password:focus{border-color:#a99af5!important;box-shadow:inset 0 4px 9px rgba(110,92,190,.30),0 0 0 4px rgba(139,124,246,.22)!important}
+html.dark body #login-screen#login-screen .lg-field input#login-username,html.dark body #login-screen#login-screen .lg-field input#login-password{background:#121a3a!important;border-color:rgba(255,255,255,.18)!important;box-shadow:inset 0 4px 10px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.08)!important;color:#edf3ff!important;-webkit-text-fill-color:#edf3ff!important}
+}</style>
+
