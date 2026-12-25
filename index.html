@@ -10615,6 +10615,8 @@ function __drawMonthlyChart(monthlyData, allSales) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            // Điện thoại: vẽ thẳng, không hoạt ảnh (tránh biểu đồ bị trống)
+            ...(window.matchMedia('(max-width: 767px)').matches ? { animation: false } : {}),
             onClick: (event, elements) => {
                 if (elements.length > 0) {
                     const selectedMonth = months[elements[0].index];
@@ -31475,6 +31477,8 @@ window.deleteCustomerPaymentFromProfile=async function(paymentId,customerId){
             onComplete: function (a) { a.chart.$intro = true; }
         };
         Chart.defaults.interaction = { mode: 'index', intersect: false };
+        // Không chuyển màu bằng hoạt ảnh: gradient gây lỗi this._fn làm dừng vẽ toàn bộ biểu đồ
+        if (Chart.defaults.animations) Chart.defaults.animations.colors = false;
         var tt = Chart.defaults.plugins.tooltip;
         tt.backgroundColor = 'rgba(15,23,42,.94)';
         tt.titleColor = '#fff';
