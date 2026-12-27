@@ -22601,13 +22601,16 @@ function printReportDirect(title, bodyHtml) {
                 el.style.setProperty('text-shadow', 'none', 'important');
                 el.style.setProperty('letter-spacing', 'normal', 'important');
             });
-            if (!isSoQuy) { window.__depNXT(clone); window.__keMong(clone); }
+            if (!isSoQuy) { window.__depNXT(clone); window.__keMong(clone); window.__nxtAnh(clone); }
             // Tăng độ phân giải ảnh để chữ nhỏ và các con số không bị mờ.
             const captureScale = isSoQuy ? 2 : Math.min(4, Math.max(3, (window.devicePixelRatio || 1) * 2));
             // V562: bảng khách nợ luôn tách khỏi ảnh chính; bật nút "Bảng nợ" thì xuất thêm ảnh riêng.
             const bangNo = clone.querySelector('.bc-chua-tt');
             const chaNo = bangNo && bangNo.parentElement;
             if (bangNo) bangNo.remove();
+            // V579: chèn tổng tiền TRƯỚC khi tách 2 ảnh để dòng này thuộc phần Bán hàng, không lọt sang ảnh NXT.
+            if (!isSoQuy) window.__banHangAnh(clone); // V580: phần bán hàng theo mẫu mới (chỉ ảnh)
+            if (!isSoQuy) window.__tongTien(clone);
             // V555: báo cáo tổng hợp có thể tách 2 ảnh (Bán hàng | NXT + Sản xuất).
             const phan = document.getElementById('report-preview-modal')?.dataset.soAnh === '2' ? window.__tachBaoCao(clone) : null;
             const stamp = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 19).replace(/[T:]/g, '-'); // giờ VN
@@ -22616,7 +22619,7 @@ function printReportDirect(title, bodyHtml) {
             // V573: tên file báo cáo tổng hợp: "Bán Hàng - 27-12-2026", "Nhập Xuất Tồn - 27-12-2026".
             const tongHop = !isSoQuy && !!window.__tachBaoCao(clone);
             const ngayTai = d[2] + '-' + d[1] + '-' + d[0];
-            if (!isSoQuy) { window.__tongTien(clone); window.__anSoPhieu(clone); } // sau các bước nhận diện bảng theo chữ "Số phiếu"
+            if (!isSoQuy) window.__anSoPhieu(clone); // sau các bước nhận diện bảng theo chữ "Số phiếu"
             const anh = [];
             for (let k = 0; k < (phan ? 2 : 1); k++) {
                 if (phan) {
@@ -22627,6 +22630,7 @@ function printReportDirect(title, bodyHtml) {
                     const tieuDe = window.__timTieuDe(clone);
                     if (tieuDe) tieuDe.textContent = window.__TIEU_DE[k];
                     if (k === 0) window.__anMucI(clone);
+                    if (k === 1) window.__gonNXT(clone);
                 }
                 const bangBan = !isSoQuy && (!phan || k === 0) && clone.querySelector('table[data-rong-vua]');
                 if (bangBan) {
@@ -22746,11 +22750,11 @@ window.__depNXT = function (root) {
                 const t = chu(r.cells[0]);
                 const the = document.createElement('div');
                 // V577: Đã đóng đỏ nhạt, Chưa đóng xanh nhạt, Chưa nấu vàng nhạt.
-                const [nen, vien, mau] = t.includes('ĐÃ ĐÓNG') ? ['#fee2e2', '#fca5a5', '#991b1b'] : t.includes('CHƯA ĐÓNG') ? ['#dcfce7', '#86efac', '#166534'] : ['#fef3c7', '#fcd34d', '#92400e'];
+                const [nen, vien, mau] = t.includes('ĐÃ ĐÓNG') ? ['#b91c1c', '#b91c1c', '#ffffff'] : t.includes('CHƯA ĐÓNG') ? ['#15803d', '#15803d', '#ffffff'] : ['#b45309', '#b45309', '#ffffff'];
                 the.style.cssText = 'flex:1;border-radius:10px;padding:5px 6px 9px;text-align:center';
                 dat(the, { 'background-color': nen, border: '1px solid ' + vien });
                 const a = document.createElement('div'), b = document.createElement('div');
-                a.textContent = t; a.style.cssText = 'font-size:12px;font-weight:700';
+                a.textContent = t.charAt(0) + t.slice(1).toLowerCase(); a.style.cssText = 'font-size:12px;font-weight:700';
                 b.textContent = Array.from(r.cells).slice(1).map(chu).filter(Boolean).join(' · ');
                 b.style.cssText = 'font-size:17px;font-weight:700';
                 [a, b].forEach(e => dat(e, { background: 'transparent', color: mau }));
@@ -22820,6 +22824,201 @@ window.__anSoPhieu = function (root) {
             th.style.setProperty('width', w, 'important');
         });
         if (tbl.dataset.rongVua) tbl.dataset.rongVua = Math.ceil(tbl.dataset.rongVua * (100 - boRong) / 100);
+    });
+};
+// V580: ảnh tải về / gửi Zalo - phần chi tiết bán hàng gom theo khách từng ngày (Tên SP | SL | Đơn giá | Thành tiền).
+window.__banHangAnh = function (root) {
+    const cu = root.querySelector('table[data-ban]');
+    if (!cu) return;
+    let ds;
+    try { ds = JSON.parse(decodeURIComponent(cu.dataset.ban)); } catch (e) { return; }
+    if (!ds.length) return;
+    ds.sort((a, b) => a.d.localeCompare(b.d));
+    const so = v => Math.round(v).toLocaleString('vi-VN');
+    const PHU = /ship|viett?el|gửi|(chưa|đã)\s*(tt|ck)|thanh toán|chuyển khoản|tiền mặt|\bcod\b|công nợ/i;
+    const DA_TT = /đã\s*(tt|ck|thanh toán|trả)|viett?el|\bcod\b/i;
+    const phieu = new Map();
+    ds.forEach(x => {
+        const key = x.p + '|' + x.d;
+        if (!phieu.has(key)) phieu.set(key, { ngay: x.d, khach: x.k.replace(/\([^)]*\)?/g, '').replace(/[-–,]?\s*(\+84|0)\d[\d.\s]{7,}/g, '').trim() || x.k, tong: x.tong, hang: [], chung: [] });
+        const ph = phieu.get(key);
+        const doi = x.doi || /^\s*đổi date/i.test(x.n);
+        const tra = /^\s*trả hàng/i.test(x.n);
+        let ghi = x.n.replace(/(đổi date|trả hàng)(\s*[-—(][^|,;]*)?/gi, '').replace(/^[|,;\s]+|[|,;\s]+$/g, '');
+        if (window.__laChuaTT(ghi) || PHU.test(ghi)) { if (!ph.chung.includes(ghi)) ph.chung.push(ghi); ghi = ''; }
+        ph.hang.push({ t: x.t, u: x.u.toLowerCase(), sl: x.sl, g: x.g, tt: x.tt, ghi, nhan: doi ? 'Đổi date' : tra ? 'Trả hàng' : '' });
+    });
+    const nhom = new Map();
+    phieu.forEach(ph => {
+        const gc = ph.chung.join(', ');
+        const tt = !gc ? '' : window.__laChuaTT(gc) ? 'chua' : DA_TT.test(gc) ? 'da' : 'khac';
+        const key = ph.ngay + '|' + ph.khach.toLowerCase() + '|' + tt; // V581: mỗi ngày một phiếu, không gộp khác ngày
+        if (!nhom.has(key)) nhom.set(key, { khach: ph.khach, tt, ngay: [], chung: [], tong: 0, hang: new Map() });
+        const n = nhom.get(key);
+        if (!n.ngay.includes(ph.ngay)) n.ngay.push(ph.ngay);
+        ph.chung.forEach(c => { if (!n.chung.includes(c)) n.chung.push(c); });
+        n.tong += ph.tong || ph.hang.reduce((a, h) => a + h.tt, 0);
+        ph.hang.forEach(h => {
+            const k = [h.t, h.u, h.g, h.nhan, h.ghi].join('|');
+            const c = n.hang.get(k);
+            if (c) { c.sl += h.sl; c.tt += h.tt; } else n.hang.set(k, Object.assign({}, h));
+        });
+    });
+    const ngayGon = a => {
+        const p = v => v.slice(8, 10) + '/' + v.slice(5, 7);
+        if (a.length === 1) return p(a[0]);
+        const d = a[0], c = a[a.length - 1];
+        return (d.slice(0, 7) === c.slice(0, 7) ? d.slice(8, 10) : p(d)) + '-' + p(c);
+    };
+    const kieu = o => Object.entries(o).map(([k, v]) => k + ':' + v + ' !important').join(';');
+    const tao = (tag, css, chu, cha) => {
+        const e = document.createElement(tag);
+        e.style.cssText = kieu(Object.assign({ 'font-family': '"Segoe UI", Roboto, Arial, sans-serif', 'letter-spacing': 'normal', 'text-shadow': 'none', 'box-shadow': 'none' }, css));
+        if (chu !== undefined) e.textContent = chu;
+        if (cha) cha.appendChild(e);
+        return e;
+    };
+    const KE = '1px solid #8b95ad', DAM = '3px solid #1e2f5c';
+    const tbl = tao('table', { width: '100%', 'table-layout': 'fixed', 'border-collapse': 'separate', 'border-spacing': '0', 'border-top': KE, 'border-left': KE, margin: '0', background: '#fff' });
+    tbl.setAttribute('data-ban-anh', '');
+    tbl.dataset.rongVua = '860';
+    const cg = tao('colgroup', {}, undefined, tbl);
+    [35.4, 14.5, 15.1, 35].forEach(w => tao('col', { width: w + '%' }, undefined, cg));
+    const o = (tr, chu, css, tag) => tao(tag || 'td', Object.assign({ border: '0', 'border-right': KE, 'border-bottom': KE, padding: '2px 8px', 'font-size': '16px', 'line-height': '1.25', 'font-weight': '400', color: '#111', background: '#fff', 'vertical-align': 'middle', 'white-space': 'normal' }, css), chu, tr);
+    const tb = tao('tbody', {}, undefined, tbl);
+    const dau = tao('tr', {}, undefined, tb);
+    ['Tên sản phẩm', 'SL', 'Đơn giá', 'Thành tiền'].forEach(t => o(dau, t, { background: '#ffdfe8', 'font-weight': '700', 'text-align': 'center', color: '#1e2f5c', padding: '3px 8px', 'border-bottom': DAM }));
+    let tong = 0, dauTien = true;
+    nhom.forEach(n => {
+        tong += n.tong;
+        const gc = n.chung.join(', ');
+        const xanh = '#0f8a1f';
+        const mauTen = n.tt === 'da' ? xanh : n.tt === 'chua' ? '#c2410c' : '#1d4ed8';
+        const mauTien = n.tt === 'da' ? xanh : n.tt === 'chua' ? '#c2410c' : '#c00000';
+        const td = o(tao('tr', {}, undefined, tb), undefined, { background: '#ffdfe8', padding: '4px 8px 5px', 'border-top': dauTien ? '0' : '2px solid #1e2f5c' });
+        dauTien = false;
+        td.colSpan = 4;
+        const chu = (t, css) => tao('span', Object.assign({ 'font-weight': '700', 'vertical-align': 'middle', background: 'transparent' }, css), t, td);
+        chu(n.khach, { color: mauTen, 'font-size': '20px', 'margin-right': '6px' });
+        chu(ngayGon(n.ngay), { display: 'inline-block', background: '#1e2f87', color: '#fff', 'border-radius': '7px', padding: '1px 8px 3px', 'font-size': '15px', 'line-height': '1.25', 'margin-right': '14px' });
+        chu(so(n.tong) + 'đ', { color: mauTien, 'font-size': '20px' });
+        if (gc) chu(gc, { color: n.tt === 'khac' ? '#7e22ce' : mauTien, 'font-size': '16.5px', 'margin-left': '16px', 'padding-left': '14px', 'border-left': '3px solid #1e2f5c' });
+        n.hang.forEach(h => {
+            const tr = tao('tr', {}, undefined, tb);
+            const m = h.nhan ? { color: '#a35c00', 'font-weight': '700' } : {};
+            const ten = o(tr, h.t, m);
+            if (h.ghi) tao('span', { color: '#7e22ce', 'font-size': '14px', 'font-weight': '700', background: 'transparent' }, ' (' + h.ghi + ')', ten);
+            const sl = o(tr, undefined, Object.assign({ 'text-align': 'center' }, m));
+            tao('span', { 'font-weight': '700', color: m.color || '#111', background: 'transparent' }, h.sl.toLocaleString('vi-VN'), sl);
+            sl.appendChild(document.createTextNode(' ' + h.u));
+            o(tr, so(h.g), Object.assign({ 'text-align': 'right' }, m));
+            o(tr, h.nhan && !h.tt ? h.nhan : so(h.tt), Object.assign({ 'text-align': 'right', 'font-weight': '700' }, m));
+        });
+    });
+    const cuoi = tao('tr', {}, undefined, tb);
+    o(cuoi, 'TỔNG TIỀN', { background: '#1f2f85', color: '#fff', 'font-size': '28px', 'font-weight': '700', 'text-align': 'right', padding: '6px 10px 9px' }).colSpan = 3;
+    o(cuoi, so(tong) + 'đ', { background: '#fde04b', color: '#111', 'font-size': '26px', 'font-weight': '700', 'text-align': 'right', padding: '6px 10px 9px' });
+    cu.replaceWith(tbl);
+    const h1 = root.querySelector('h1');
+    if (h1) {
+        h1.style.setProperty('font-size', '30px', 'important');
+        h1.style.setProperty('padding', '8px 12px 12px', 'important');
+        const phu = h1.nextElementSibling;
+        if (phu) phu.style.setProperty('font-size', '19px', 'important');
+    }
+};
+// V582: ảnh Nhập xuất tồn + Sản xuất theo mẫu mới (chỉ ảnh tải về / gửi Zalo).
+window.__nxtAnh = function (root) {
+    const dat = (el, o) => Object.keys(o).forEach(k => el.style.setProperty(k, o[k], 'important'));
+    const chu = e => e.textContent.trim();
+    root.querySelectorAll('table').forEach(tbl => {
+        const dauBang = tbl.rows[0];
+        if (!dauBang) return;
+        let ten = Array.from(dauBang.cells, chu);
+        const nxt = ten.includes('Tồn đầu') && ten.includes('Nhập mới');
+        const sx = !nxt && ten.includes('Số Kg') && ten.includes('Tồn cuối');
+        if (!nxt && !sx) return;
+        if (nxt) tbl.setAttribute('data-nxt-anh', '');
+        const n = ten.length;
+        const du = Array.from(tbl.rows).slice(1).filter(r => r.cells.length === n);
+        const iTen = ten.indexOf('Tên sản phẩm');
+        const iGhi = ten.indexOf('Ghi chú');
+        // Ghi chú đưa ra cạnh tên sản phẩm.
+        if (iGhi >= 0) du.forEach(r => {
+            const g = chu(r.cells[iGhi]);
+            if (!g) return;
+            const sp = document.createElement('span');
+            sp.textContent = ' ' + g;
+            dat(sp, { color: '#7e22ce', 'font-size': '13px', 'font-weight': '700', 'margin-left': '6px', background: 'transparent' });
+            r.cells[iTen].appendChild(sp);
+        });
+        // Bỏ cột Ghi chú, và cột Đổi/Hoàn hoặc Tồn đầu nếu cả kỳ để trống.
+        const bo = ten.map((t, i) => i === iGhi || ((t === 'Đổi/Hoàn' || (sx && t === 'Tồn đầu')) && !du.some(r => Number(chu(r.cells[i]).replace(/[^\d.-]/g, '')))));
+        const giu = ten.filter((t, i) => !bo[i]);
+        [dauBang].concat(du).forEach(r => Array.from(r.cells).forEach((c, i) => { if (bo[i]) c.remove(); }));
+        ten = giu;
+        const rong = { 'Ngày': 11, 'ĐVT': 9, 'Tồn đầu': 12, 'Nhập mới': 12, 'Đổi/Hoàn': 12, 'Xuất': 12, 'Tồn cuối': 15, 'Số lượng': 18, 'Số Kg': 18 };
+        const tong = ten.reduce((a, t) => a + (rong[t] || 0), 0);
+        const w = ten.map(t => t === 'Tên sản phẩm' ? 100 - tong : rong[t] || 10);
+        tbl.querySelector('colgroup')?.remove();
+        const cg = document.createElement('colgroup');
+        cg.innerHTML = w.map(x => '<col style="width:' + x + '%">').join('');
+        tbl.prepend(cg);
+        const KE = '#56627f', DAM = '#1e2f5c'; // V584: nét thường 1px, phân nhóm 2px
+        dat(tbl, { 'border-color': KE, 'table-layout': 'fixed' });
+        Array.from(tbl.rows).forEach((r, k) => {
+            Array.from(r.cells).forEach((c, i) => {
+                dat(c, { 'border-color': KE, 'vertical-align': 'middle', padding: '3px 8px 5px', 'line-height': '1.25', height: 'auto' });
+                if (k === 0) {
+                    if (ten[i] === 'Nhập mới') c.textContent = 'Nhập';
+                    dat(c, { width: w[i] + '%', background: '#ffdfe8', color: DAM, 'font-size': '14px', 'font-weight': '700', 'text-align': 'center', padding: '1px 4px 5px', 'border-bottom': '1px solid ' + KE });
+                }
+            });
+            if (k === 0) return;
+            if (r.cells.length === 1 && r.cells[0].colSpan > 1) {
+                const c = r.cells[0];
+                c.colSpan = ten.length;
+                const t = chu(c).toLowerCase().replace('kỳ lão', 'Kỳ Lão');
+                c.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+                // V584: mỗi nhóm một màu (chỉ dòng tên nhóm), vạch đậm phân cách nhóm.
+                const mau = [['thịt chưng', '#f3d4fc', '#86198f'], ['riu đỏ', '#fecdd3', '#be123c'], ['bùi', '#bbf7d0', '#047857'], ['cơm cháy', '#fed7aa', '#c2410c'], ['trà', '#fde68a', '#92400e'], ['ruốc', '#bae6fd', '#0369a1'], ['hộp', '#d9f99d', '#4d7c0f']].find(m => t.includes(m[0])) || ['', '#e2e8f0', '#334155'];
+                dat(c, { background: mau[1], color: mau[2], 'font-size': '15px', 'font-weight': '700', padding: '3px 8px 6px', 'border-top': '2px solid #34436b' });
+                return;
+            }
+            if (r.cells.length !== ten.length) return;
+            Array.from(r.cells).forEach((c, i) => {
+                const t = ten[i];
+                dat(c, { background: '#ffffff', color: '#111111', 'font-size': '15px', 'font-weight': '400', 'text-align': t === 'Tên sản phẩm' ? 'left' : 'center' });
+                if (t === 'Tên sản phẩm') dat(c, { 'font-weight': '700' });
+                if (t === 'ĐVT') dat(c, { color: '#555555', 'font-size': '13px' });
+                if (t === 'Nhập mới' || t === 'Số lượng') dat(c, { color: '#0f8a1f', 'font-weight': '700' });
+                if (t === 'Xuất') dat(c, { color: '#c00000', 'font-weight': '700' });
+                if (t === 'Tồn cuối') {
+                    const het = Number(chu(c)) <= 0;
+                    dat(c, { background: het ? '#fecaca' : '#fef3a8', color: het ? '#b91c1c' : '#111111', 'font-size': '16px', 'font-weight': '700' });
+                }
+            });
+        });
+    });
+};
+// V583: tiêu đề ảnh Nhập xuất tồn thu gọn chiều cao (gọi ngay trước khi chụp ảnh này).
+window.__gonNXT = function (root) {
+    const dat = (el, o) => Object.keys(o).forEach(k => el.style.setProperty(k, o[k], 'important'));
+    const h1 = root.querySelector('h1');
+    if (h1) {
+        dat(h1, { 'font-size': '21px', 'line-height': '1.2', padding: '0 8px 6px', 'border-radius': '9px' });
+        dat(h1.parentElement, { padding: '4px 8px 6px', 'margin-bottom': '4px', 'border-radius': '10px' });
+        const phu = h1.nextElementSibling;
+        if (phu) dat(phu, { 'font-size': '13px', 'line-height': '1.2', margin: '1px 0 0' });
+    }
+    root.querySelectorAll('h2,h3,h4').forEach(h => { if (h !== h1) dat(h, { 'font-size': '14px', 'line-height': '1.2', margin: '4px 0 3px' }); });
+    const the = Array.from(root.querySelectorAll('div')).filter(d => /^(Số mẻ|Chưa đóng|Chưa nấu)/.test(d.textContent) && d.children.length === 2);
+    the.forEach(d => {
+        dat(d, { padding: '0 6px 7px' });
+        dat(d.children[0], { 'line-height': '1.2' });
+        dat(d.children[1], { 'line-height': '1.2' });
+        dat(d.parentElement, { 'margin-top': '6px', gap: '1px', 'border-radius': '10px', overflow: 'hidden' });
+        dat(d, { 'border-radius': '0' });
     });
 };
 // V578: dòng tổng tiền cuối bảng bán hàng trong ảnh tải về = cộng "Tổng HĐ" của các phiếu.
@@ -24727,6 +24926,7 @@ async function viewFullReport() {
                 }
             });
         });
+        const dsBanAnh = []; // dữ liệu vẽ lại phần bán hàng trong ảnh tải về
         let salesData = [];
         salesSnap.forEach(doc => {
             const d = doc.data();
@@ -24798,6 +24998,7 @@ async function viewFullReport() {
                         }
                     }
                     salesData.push([dDateStr, d.id || doc.id || '', window.__rpCust(d), i.isShipping ? ('🚚 ' + i.name) : i.name, i.unit || '', qty, price, thanhTienCoThue, noteFinal]);
+                        dsBanAnh.push({ d: dDateStr, p: d.id || doc.id || '', k: d.customer || 'Khách lẻ', t: i.isShipping ? ('🚚 ' + i.name) : i.name, u: i.unit || '', sl: qty, g: price, tt: thanhTienCoThue, n: String(i.note || ''), doi: !!i.dateSwap, tong: parseFloat(d.total || 0) });
                 }
             });
         });
@@ -24914,7 +25115,7 @@ async function viewFullReport() {
         const sxRowsHtml = Object.keys(spDataRange).map(name => "<tr><td style=\"" + td + "\">" + name + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + formatVal(spDataRange[name].tonDau) + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + formatVal(spDataRange[name].sl) + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + formatVal(spDataRange[name].kg) + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + formatVal(spDataRange[name].tonCuoi) + "</td></tr>").join('') || "<tr><td colspan=\"5\" style=\"" + td + "text-align:center;color:#888;\">Kh\u00F4ng c\u00F3 d\u1EEF li\u1EC7u</td></tr>";
         const chuaDong = totalMeChoDongLuyKe - totalMeDaDongLuyKe;
         const chuaNau = totalMeChuaNauLuyKe - totalMeChoDongLuyKe;
-        const bodyHtml = "\n            <div style=\"font-family:Arial,sans-serif;padding:6px;color:#1a1a1a;\">\n            <h1 style=\"font-size:20px;text-align:center;margin:0 0 4px;\">B\u00C1O C\u00C1O T\u1ED4NG H\u1EE2P</h1>\n            <p style=\"text-align:center;color:#555;font-size:13px;margin:0 0 20px;\">T\u1EEB ng\u00E0y " + formatDateToDDMMYYYY(fromVal) + " \u0111\u1EBFn ng\u00E0y " + formatDateToDDMMYYYY(toVal) + "</p>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">I. CHI TI\u1EBET B\u00C1N H\u00C0NG</h2>\n            <table style=\"width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;\">\n                <thead><tr>\n                    <th style=\"" + th + "width:11%;\">Ng\u00E0y</th>\n                    <th style=\"" + th + "width:8%;\">S\u1ED1 phi\u1EBFu</th>\n                    <th style=\"" + th + "width:13%;\">Kh\u00E1ch h\u00E0ng</th>\n                    <th style=\"" + th + "width:22%;\">T\u00EAn s\u1EA3n ph\u1EA9m</th>\n                    <th style=\"" + th + "width:6%;\">\u0110VT</th>\n                    <th style=\"" + th + "width:6%;\">SL</th>\n                    <th style=\"" + th + "width:11%;\">\u0110\u01A1n gi\u00E1</th>\n                    <th style=\"" + th + "width:11%;\">Th\u00E0nh ti\u1EC1n</th>\n                    <th style=\"" + th + "width:12%;\">Ghi ch\u00FA</th>\n                </tr></thead>\n                <tbody>" + salesRowsHtml + "</tbody>\n            </table>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">II. B\u00C1O C\u00C1O NH\u1EACP XU\u1EA4T T\u1ED2N</h2>\n            <table style=\"width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;\">\n                <thead><tr>\n                    <th style=\"" + th + "width:11%;\">Ng\u00E0y</th>\n                    <th style=\"" + th + "width:28%;\">T\u00EAn s\u1EA3n ph\u1EA9m</th>\n                    <th style=\"" + th + "width:6%;\">\u0110VT</th>\n                    <th style=\"" + th + "width:8%;\">T\u1ED3n \u0111\u1EA7u</th>\n                    <th style=\"" + th + "width:9%;\">Nh\u1EADp m\u1EDBi</th>\n                    <th style=\"" + th + "width:10%;\">\u0110\u1ED5i date/Ho\u00E0n tr\u1EA3</th>\n                    <th style=\"" + th + "width:7%;\">Xu\u1EA5t</th>\n                    <th style=\"" + th + "width:9%;\">T\u1ED3n cu\u1ED1i</th>\n                    <th style=\"" + th + "width:12%;\">Ghi ch\u00FA</th>\n                </tr></thead>\n                <tbody>" + nxtRowsHtml + "</tbody>\n            </table>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">III. CHI TI\u1EBET S\u1EA2N XU\u1EA4T</h2>\n            <table style=\"width:100%;border-collapse:collapse;font-size:12px;\">\n                <thead><tr><th style=\"" + th + "\">T\u00EAn s\u1EA3n ph\u1EA9m</th><th style=\"" + th + "\">T\u1ED3n \u0111\u1EA7u</th><th style=\"" + th + "\">S\u1ED1 l\u01B0\u1EE3ng</th><th style=\"" + th + "\">S\u1ED1 Kg</th><th style=\"" + th + "\">T\u1ED3n cu\u1ED1i</th></tr></thead>\n                <tbody>" + sxRowsHtml + "</tbody>\n            </table>\n            <table style=\"width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;\">\n                <tbody>\n                    <tr><td style=\"" + td + "font-weight:bold;\">S\u1ED0 M\u1EBA \u0110\u00C3 \u0110\u00D3NG</td><td style=\"" + td + "text-align:center;\">" + totalMeDaDongRange + " m\u1EBB</td><td style=\"" + td + "text-align:center;\">" + totalKgDaDongRange + " kg</td></tr>\n                    <tr><td style=\"" + td + "font-weight:bold;\">CH\u01AFA \u0110\u00D3NG</td><td style=\"" + td + "text-align:center;\" colspan=\"2\">" + chuaDong + " m\u1EBB</td></tr>\n                    <tr><td style=\"" + td + "font-weight:bold;\">CH\u01AFA N\u1EA4U</td><td style=\"" + td + "text-align:center;\" colspan=\"2\">" + chuaNau + " m\u1EBB</td></tr>\n                </tbody>\n            </table>\n            </div>\n        ";
+        const bodyHtml = "\n            <div style=\"font-family:Arial,sans-serif;padding:6px;color:#1a1a1a;\">\n            <h1 style=\"font-size:20px;text-align:center;margin:0 0 4px;\">B\u00C1O C\u00C1O T\u1ED4NG H\u1EE2P</h1>\n            <p style=\"text-align:center;color:#555;font-size:13px;margin:0 0 20px;\">T\u1EEB ng\u00E0y " + formatDateToDDMMYYYY(fromVal) + " \u0111\u1EBFn ng\u00E0y " + formatDateToDDMMYYYY(toVal) + "</p>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">I. CHI TI\u1EBET B\u00C1N H\u00C0NG</h2>\n            <table data-ban=\""  + encodeURIComponent(JSON.stringify(dsBanAnh)) + "\" style=\"width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;\">\n                <thead><tr>\n                    <th style=\"" + th + "width:11%;\">Ng\u00E0y</th>\n                    <th style=\"" + th + "width:8%;\">S\u1ED1 phi\u1EBFu</th>\n                    <th style=\"" + th + "width:13%;\">Kh\u00E1ch h\u00E0ng</th>\n                    <th style=\"" + th + "width:22%;\">T\u00EAn s\u1EA3n ph\u1EA9m</th>\n                    <th style=\"" + th + "width:6%;\">\u0110VT</th>\n                    <th style=\"" + th + "width:6%;\">SL</th>\n                    <th style=\"" + th + "width:11%;\">\u0110\u01A1n gi\u00E1</th>\n                    <th style=\"" + th + "width:11%;\">Th\u00E0nh ti\u1EC1n</th>\n                    <th style=\"" + th + "width:12%;\">Ghi ch\u00FA</th>\n                </tr></thead>\n                <tbody>" + salesRowsHtml + "</tbody>\n            </table>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">II. B\u00C1O C\u00C1O NH\u1EACP XU\u1EA4T T\u1ED2N</h2>\n            <table style=\"width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;\">\n                <thead><tr>\n                    <th style=\"" + th + "width:11%;\">Ng\u00E0y</th>\n                    <th style=\"" + th + "width:28%;\">T\u00EAn s\u1EA3n ph\u1EA9m</th>\n                    <th style=\"" + th + "width:6%;\">\u0110VT</th>\n                    <th style=\"" + th + "width:8%;\">T\u1ED3n \u0111\u1EA7u</th>\n                    <th style=\"" + th + "width:9%;\">Nh\u1EADp m\u1EDBi</th>\n                    <th style=\"" + th + "width:10%;\">\u0110\u1ED5i date/Ho\u00E0n tr\u1EA3</th>\n                    <th style=\"" + th + "width:7%;\">Xu\u1EA5t</th>\n                    <th style=\"" + th + "width:9%;\">T\u1ED3n cu\u1ED1i</th>\n                    <th style=\"" + th + "width:12%;\">Ghi ch\u00FA</th>\n                </tr></thead>\n                <tbody>" + nxtRowsHtml + "</tbody>\n            </table>\n\n            <h2 style=\"font-size:15px;margin:18px 0 8px;\">III. CHI TI\u1EBET S\u1EA2N XU\u1EA4T</h2>\n            <table style=\"width:100%;border-collapse:collapse;font-size:12px;\">\n                <thead><tr><th style=\"" + th + "\">T\u00EAn s\u1EA3n ph\u1EA9m</th><th style=\"" + th + "\">T\u1ED3n \u0111\u1EA7u</th><th style=\"" + th + "\">S\u1ED1 l\u01B0\u1EE3ng</th><th style=\"" + th + "\">S\u1ED1 Kg</th><th style=\"" + th + "\">T\u1ED3n cu\u1ED1i</th></tr></thead>\n                <tbody>" + sxRowsHtml + "</tbody>\n            </table>\n            <table style=\"width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;\">\n                <tbody>\n                    <tr><td style=\"" + td + "font-weight:bold;\">S\u1ED0 M\u1EBA \u0110\u00C3 \u0110\u00D3NG</td><td style=\"" + td + "text-align:center;\">" + totalMeDaDongRange + " m\u1EBB</td><td style=\"" + td + "text-align:center;\">" + totalKgDaDongRange + " kg</td></tr>\n                    <tr><td style=\"" + td + "font-weight:bold;\">CH\u01AFA \u0110\u00D3NG</td><td style=\"" + td + "text-align:center;\" colspan=\"2\">" + chuaDong + " m\u1EBB</td></tr>\n                    <tr><td style=\"" + td + "font-weight:bold;\">CH\u01AFA N\u1EA4U</td><td style=\"" + td + "text-align:center;\" colspan=\"2\">" + chuaNau + " m\u1EBB</td></tr>\n                </tbody>\n            </table>\n            </div>\n        ";
         printReportDirect('BÁO CÁO TỔNG HỢP', bodyHtml);
     }
     catch (err) {
@@ -34482,7 +34683,7 @@ window.__timTieuDe = function (root) {
     if (el) el.setAttribute('data-tieu-de', '');
     return el;
 };
-window.__TIEU_DE = ['BÁO CÁO CHI TIẾT BÁN HÀNG', 'BÁO CÁO NHẬP XUẤT TỒN'];
+window.__TIEU_DE = ['BÁO CÁO TỔNG HỢP BÁN HÀNG', 'BÁO CÁO NHẬP XUẤT TỒN'];
 // V574: khi tách 2 ảnh thì bỏ dòng "I. CHI TIẾT BÁN HÀNG" (đã có tiêu đề lớn).
 window.__anMucI = function (root) {
     root.querySelectorAll('h2,h3,h4').forEach(h => {
@@ -34525,8 +34726,8 @@ window.__xemTach = function (root, tach) {
 };
 window.__tachBaoCao = function (root) {
     const bang = Array.from(root.querySelectorAll('table'));
-    const ban = bang.find(t => t.textContent.includes('Số phiếu'));
-    const nxt = bang.find(t => t.textContent.includes('Tồn đầu') && t.textContent.includes('Nhập mới'));
+    const ban = bang.find(t => t.hasAttribute('data-ban-anh') || t.textContent.includes('Số phiếu'));
+    const nxt = bang.find(t => t.hasAttribute('data-nxt-anh') || (t.textContent.includes('Tồn đầu') && t.textContent.includes('Nhập mới')));
     if (!ban || !nxt) return null;
     const dauPhan = (tbl, khac) => {
         let el = tbl;
