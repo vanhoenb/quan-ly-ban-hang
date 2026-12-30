@@ -22512,7 +22512,7 @@ function printReportDirect(title, bodyHtml) {
         iframe.onload = doPrint;
         const printDoc = iframe.contentWindow.document;
         printDoc.open();
-        printDoc.write("<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\"><title>" + safeTitle + "</title><style>\n            @page{margin:14mm;} html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif;} *{box-sizing:border-box;}\n            table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;} th,td{page-break-inside:avoid;overflow-wrap:anywhere;border-color:#222!important;} th{border:1.5px solid #222!important;} td{border:1.5px solid #222!important;}\n            th{white-space:normal!important;} th,td{padding:3px 4px!important;line-height:1.15!important;} td:first-child{white-space:nowrap;} .cc-d{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;padding:3px 0!important;text-align:center!important;}\n            html,body,*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}\n            tr,td,th{background-clip:padding-box;}\n        \n" + (content.querySelector('.soquy-a4') ? "@page{size:A4 portrait;margin:10mm;} .soquy-a4{max-width:100%!important;min-width:0!important;}" : "") + "</style></head><body>" + content.innerHTML + "</body></html>");
+        printDoc.write("<!DOCTYPE html><html lang=\"vi\"><head><meta charset=\"utf-8\"><title>" + safeTitle + "</title><style>\n            @page{margin:14mm;} html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif;} *{box-sizing:border-box;}\n            table{width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;} th,td{page-break-inside:avoid;overflow-wrap:anywhere;border-color:#222!important;} th{border:1.5px solid #222!important;} td{border:1.5px solid #222!important;}\n            th{white-space:normal!important;} th,td{padding:3px 4px!important;line-height:1.15!important;} td:first-child{white-space:nowrap;} .cc-d{white-space:nowrap!important;overflow-wrap:normal!important;word-break:keep-all!important;padding:3px 0!important;text-align:center!important;}\n            html,body,*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}\n            tr,td,th{background-clip:padding-box;}\n        \n" + (content.querySelector('.soquy-a4') ? "@page{size:A4 portrait;margin:10mm;} .soquy-a4{max-width:100%!important;min-width:0!important;}" : "") + "</style></head><body>" + window.__htmlIn(content) + "</body></html>");
         printDoc.close();
         try {
             iframe.contentWindow.addEventListener('afterprint', cleanupFrame, { once: true });
@@ -22835,7 +22835,6 @@ window.__banHangAnh = function (root) {
     if (!ds.length) return;
     ds.sort((a, b) => a.d.localeCompare(b.d));
     const so = v => Math.round(v).toLocaleString('vi-VN');
-    const PHU = /ship|viett?el|gửi|(chưa|đã)\s*(tt|ck)|thanh toán|chuyển khoản|tiền mặt|\bcod\b|công nợ/i;
     const DA_TT = /đã\s*(tt|ck|thanh toán|trả)|viett?el|\bcod\b/i;
     const phieu = new Map();
     ds.forEach(x => {
@@ -22845,7 +22844,9 @@ window.__banHangAnh = function (root) {
         const doi = x.doi || /^\s*đổi date/i.test(x.n);
         const tra = /^\s*trả hàng/i.test(x.n);
         let ghi = x.n.replace(/(đổi date|trả hàng)(\s*[-—(][^|,;]*)?/gi, '').replace(/^[|,;\s]+|[|,;\s]+$/g, '');
-        if (window.__laChuaTT(ghi) || PHU.test(ghi)) { if (!ph.chung.includes(ghi)) ph.chung.push(ghi); ghi = ''; }
+        const tach = window.__tachGhiChu(ghi);
+        tach.kh.forEach(c => { if (!ph.chung.includes(c)) ph.chung.push(c); });
+        ghi = tach.sp;
         ph.hang.push({ t: x.t, u: x.u.toLowerCase(), sl: x.sl, g: x.g, tt: x.tt, ghi, nhan: doi ? 'Đổi date' : tra ? 'Trả hàng' : '' });
     });
     const nhom = new Map();
@@ -22903,7 +22904,7 @@ window.__banHangAnh = function (root) {
         chu(ngayGon(n.ngay), { display: 'inline-block', background: '#1e2f87', color: '#fff', 'border-radius': '7px', padding: '1px 8px 3px', 'font-size': '15px', 'line-height': '1.25', 'margin-right': '14px' });
         chu(so(n.tong) + 'đ', { color: mauTien, 'font-size': '20px' });
         if (gc) chu(gc, { color: n.tt === 'khac' ? '#7e22ce' : mauTien, 'font-size': '16.5px', 'margin-left': '16px', 'padding-left': '14px', 'border-left': '3px solid #1e2f5c' });
-        n.hang.forEach(h => {
+        Array.from(n.hang.values()).sort((a, b) => (a.tt > 0 ? 0 : 1) - (b.tt > 0 ? 0 : 1)).forEach(h => {
             const tr = tao('tr', {}, undefined, tb);
             const m = h.nhan ? { color: '#a35c00', 'font-weight': '700' } : {};
             const ten = o(tr, h.t, m);
@@ -24356,7 +24357,8 @@ async function exportFullReport() {
             const dDateStr = formatISODateVN(dDateObj);
             // Lấy vatRate của hóa đơn (nếu không có thì mặc định là 0)
             const vatRate = parseFloat(d.vatRate || 0);
-            const itemsArr = d.items || [];
+            const itemsArr = window.__xepDong(d.items);
+            const ttKhach = [...new Set(itemsArr.flatMap(it => window.__tachGhiChu(it.note).kh))].join(', ');
             // Chỉ hiện tổng hoá đơn trong Ghi chú khi hoá đơn có từ 2 dòng SP trở lên.
             // Quan trọng: nếu hoá đơn có dòng "Đổi date" thì KHÔNG đặt tổng vào dòng Đổi date;
             // tổng phải nằm ở dòng hàng bán có tiền.
@@ -24399,7 +24401,7 @@ async function exportFullReport() {
                     // Tổng hoá đơn phải nằm ở dòng HÀNG CÓ TIỀN; nếu có dòng Đổi date
                     // (giá 0) ở cuối hoá đơn thì tuyệt đối không đưa tổng sang dòng đó.
                     // Chỉ bôi đậm phần SỐ TIỀN, không bôi đậm chữ "Tổng HĐ:".
-                    let noteFinal = String(i.note || "").replace(/(Đổi date\s*[-—]\s*)hỏng,\s*k/gi, "$1k");
+                    let noteFinal = ''; // V585: cột Ghi chú chỉ còn Tổng HĐ
                     if (isMultiProduct && idx === totalNoteTargetIdx) {
                         const invoiceTotal = parseFloat(d.total || 0);
                         const invoiceTotalText = "" + invoiceTotal.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "\u0111";
@@ -24428,7 +24430,9 @@ async function exportFullReport() {
                         qty,
                         price,
                         thanhTienCoThue, // Đã cộng thuế ở đây
-                        noteFinal
+                        noteFinal,
+                        window.__tachGhiChu(i.note).sp,
+                        ttKhach
                     ]);
                 }
             });
@@ -24516,7 +24520,7 @@ async function exportFullReport() {
         let excelInvoiceKey = null;
         salesData.forEach(item => {
             // TẠO BẢN SAO ĐỂ KHÔNG LÀM THAY ĐỔI DỮ LIỆU GỐC
-            let rowData = [...item];
+            let rowData = item.slice(0, 9);
             // Nếu cột 0 là ngày định dạng yyyy-mm-dd
             if (rowData[0] && typeof rowData[0] === 'string' && rowData[0].includes('-')) {
                 const parts = rowData[0].split('-');
@@ -24536,8 +24540,8 @@ async function exportFullReport() {
                 return Math.max(1, text.split('\n').reduce((sum, part) => sum + Math.ceil(Math.max(1, part.length) / charsPerLine), 0));
             };
             const estimatedLines = Math.max(
-                estimateLines(rowData[2], 22),
-                estimateLines(rowData[3], 34),
+                estimateLines(rowData[2], 24) + (item[10] ? 1 : 0),
+                estimateLines(rowData[3] + (item[9] ? ' (' + item[9] + ')' : ''), 34),
                 estimateLines(rowData[8], 24)
             );
             row.height = Math.min(60, Math.max(20, 15 * estimatedLines));
@@ -24595,27 +24599,26 @@ async function exportFullReport() {
             }
         }
         mergeExcelColumnByConsecutiveValue(sheet, 2, salesDataStartRow, salesLastRow);
-        mergeExcelColumnByConsecutiveValue(sheet, 3, salesDataStartRow, salesLastRow);
+        dateGroups.forEach(([a, b]) => sheet.mergeCells(a, 3, b, 3)); // khách gộp theo từng phiếu
         dateGroups.forEach(([a, b]) => sheet.mergeCells(a, 1, b, 1));
-        // V407: gộp Ghi chú của các dòng CÓ TIỀN trong phiếu (dòng đổi date 0đ để riêng).
-        const paid = r => Number(sheet.getCell(r, 8).value) > 0;
+        // V585: Ghi chú gộp cả phiếu (chỉ có Tổng HĐ).
         dateGroups.forEach(([a, b]) => {
-            for (let r = a; r <= b; r++) {
-                if (!paid(r)) continue;
-                let end = r;
-                while (end < b && paid(end + 1)) end++;
-                if (end > r) {
-                    const notes = [];
-                    for (let k = r; k <= end; k++) { const v = sheet.getCell(k, 9).value; if (v) notes.push(v); }
-                    // Nhiều ghi chú -> nối chung vào 1 ô để không mất chữ nào.
-                    const value = notes.length > 1
-                        ? { richText: notes.flatMap((v, n) => (n ? [{ text: ' | ' }] : []).concat(v.richText || [{ text: String(v) }])) }
-                        : (notes[0] || '');
-                    sheet.getCell(r, 9).value = value;
-                    sheet.mergeCells(r, 9, end, 9);
-                    sheet.getCell(r, 9).alignment = { vertical: 'middle', wrapText: true };
-                }
-                r = end;
+            let value = '';
+            for (let r = a; r <= b; r++) value = sheet.getCell(r, 9).value || value;
+            for (let r = a; r <= b; r++) sheet.getCell(r, 9).value = null;
+            sheet.getCell(a, 9).value = value;
+            sheet.mergeCells(a, 9, b, 9);
+            sheet.getCell(a, 9).alignment = { vertical: 'middle', wrapText: true };
+        });
+        // V585: ghi chú sản phẩm sau tên SP, ghi chú giao hàng / thanh toán sau tên KH.
+        const chuMau = (text, argb) => ({ text, font: Object.assign({ name: 'Calibri', size: 12 }, argb ? { bold: true, color: { argb } } : {}) });
+        salesData.forEach((item, k) => {
+            const r = salesDataStartRow + k;
+            if (item[9]) sheet.getCell(r, 4).value = { richText: [chuMau(String(item[3])), chuMau(' (' + item[9] + ')', 'FF7E22CE')] };
+            const kh = sheet.getCell(r, 3);
+            if (item[10] && kh.master.address === kh.address) {
+                const mau = window.__laChuaTT(item[10]) ? 'FFC2410C' : /đã\s*(tt|ck|thanh toán)|viett?el|\bcod\b/i.test(item[10]) ? 'FF15803D' : 'FF7E22CE';
+                kh.value = { richText: [{ text: String(item[2]), font: { name: 'Calibri', size: 12, bold: true } }, chuMau('\n' + item[10], mau)] };
             }
         });
         for (let r = salesDataStartRow; r <= salesLastRow; r++) {
@@ -24802,7 +24805,7 @@ async function exportFullReport() {
         // cột dù ý nghĩa từng cột khác nhau giữa 2 phần - VD cột B là "Số phiếu" ở Phần I
         // nhưng là "Tên sản phẩm" ở Phần II): cột chứa tên SP/KH/Ghi chú (thường dài) được
         // nới rộng hơn, cột chứa số liệu ngắn (Số phiếu, ĐVT, SL, Tồn đầu...) thu hẹp lại.
-        sheet.columns = [{ width: 12 }, { width: 24 }, { width: 22 }, { width: 24 }, { width: 10 }, { width: 18 }, { width: 14 }, { width: 16 }, { width: 26 }];
+        sheet.columns = [{ width: 12 }, { width: 24 }, { width: 26 }, { width: 36 }, { width: 10 }, { width: 18 }, { width: 14 }, { width: 16 }, { width: 26 }];
         // --- CHÈN ĐOẠN CẤU HÌNH VÀO ĐÂY ---
         sheet.pageSetup.paperSize = 9; // A4
         sheet.pageSetup.orientation = 'portrait';
@@ -24936,7 +24939,8 @@ async function viewFullReport() {
             if (!dDateObj) return;
             const dDateStr = formatISODateVN(dDateObj);
             const vatRate = parseFloat(d.vatRate || 0);
-            const itemsArr = d.items || [];
+            const itemsArr = window.__xepDong(d.items);
+            const ttKhach = [...new Set(itemsArr.flatMap(it => window.__tachGhiChu(it.note).kh))].join(', ');
             // Chỉ hiện tổng hoá đơn trong Ghi chú khi hoá đơn có từ 2 dòng SP trở lên.
             // Quan trọng: nếu hoá đơn có dòng "Đổi date" thì KHÔNG đặt tổng vào dòng Đổi date;
             // tổng phải nằm ở dòng hàng bán có tiền.
@@ -24978,7 +24982,7 @@ async function viewFullReport() {
                     // Tổng hoá đơn phải nằm ở dòng HÀNG CÓ TIỀN; nếu có dòng Đổi date
                     // (giá 0) ở cuối hoá đơn thì tuyệt đối không đưa tổng sang dòng đó.
                     // Chỉ bôi đậm phần SỐ TIỀN, không bôi đậm chữ "Tổng HĐ:".
-                    let noteFinal = String(i.note || "").replace(/(Đổi date\s*[-—]\s*)hỏng,\s*k/gi, "$1k");
+                    let noteFinal = ''; // V585: cột Ghi chú chỉ còn Tổng HĐ
                     if (isMultiProduct && idx === totalNoteTargetIdx) {
                         const invoiceTotal = parseFloat(d.total || 0);
                         const invoiceTotalText = "" + invoiceTotal.toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "\u0111";
@@ -24997,7 +25001,7 @@ async function viewFullReport() {
                                 ] };
                         }
                     }
-                    salesData.push([dDateStr, d.id || doc.id || '', window.__rpCust(d), i.isShipping ? ('🚚 ' + i.name) : i.name, i.unit || '', qty, price, thanhTienCoThue, noteFinal]);
+                    salesData.push([dDateStr, d.id || doc.id || '', window.__rpCust(d), i.isShipping ? ('🚚 ' + i.name) : i.name, i.unit || '', qty, price, thanhTienCoThue, noteFinal, window.__tachGhiChu(i.note).sp, ttKhach]);
                         dsBanAnh.push({ d: dDateStr, p: d.id || doc.id || '', k: d.customer || 'Khách lẻ', t: i.isShipping ? ('🚚 ' + i.name) : i.name, u: i.unit || '', sl: qty, g: price, tt: thanhTienCoThue, n: String(i.note || ''), doi: !!i.dateSwap, tong: parseFloat(d.total || 0) });
                 }
             });
@@ -25056,7 +25060,7 @@ async function viewFullReport() {
         // cố định (table-layout:fixed) bên dưới - nếu không chữ dài sẽ bị tràn ra ngoài ô.
         const tdWrap = td + 'word-break:break-word;';
         const salesMerge = buildMergedColumnRowSpans(salesData, 1); // Gộp cột "Số phiếu" (index 1)
-        const custMerge = buildMergedColumnRowSpans(salesData, 2); // Gộp cột "Khách hàng" (index 2)
+        const custMerge = salesMerge; // Gộp cột "Khách hàng" (index 2)
         let salesInvoiceStripe = -1;
         let salesInvoiceKey = null;
         const salesRowsHtml = salesData.map((r, rIdx) => {
@@ -25078,11 +25082,14 @@ async function viewFullReport() {
             const phieuCellHtml = salesMerge.skip.has(rIdx) ? '' :
                 (salesMerge.rowSpan[rIdx] > 1
                     ? "<td rowspan=\"" + salesMerge.rowSpan[rIdx] + "\" style=\"" + td + "text-align:center;vertical-align:middle;font-weight:bold;\">" + r[1] + "</td>" : "<td style=\"" + td + "text-align:center;\">" + r[1] + "</td>");
+            const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const tenKh = r[2] + (r[10] ? '<span class="kh-tt" style="display:block;font-weight:800;color:#7e22ce;">' + esc(r[10]) + '</span>' : '');
+            const tenSp = r[3] + (r[9] ? ' <span class="sp-gc" style="font-weight:700;color:#7e22ce;">(' + esc(r[9]) + ')</span>' : '');
             const custCellHtml = custMerge.skip.has(rIdx) ? '' :
                 (custMerge.rowSpan[rIdx] > 1
-                    ? "<td rowspan=\"" + custMerge.rowSpan[rIdx] + "\" style=\"" + tdWrap + "text-align:left;vertical-align:middle;font-weight:800;\">" + r[2] + "</td>" : "<td style=\"" + tdWrap + "font-weight:800;\">" + r[2] + "</td>");
+                    ? "<td rowspan=\"" + custMerge.rowSpan[rIdx] + "\" style=\"" + tdWrap + "text-align:left;vertical-align:middle;font-weight:800;\">" + tenKh + "</td>" : "<td style=\"" + tdWrap + "font-weight:800;\">" + tenKh + "</td>");
             const dateCellHtml = salesMerge.skip.has(rIdx) ? '' : "<td rowspan=\"" + (salesMerge.rowSpan[rIdx] || 1) + "\" style=\"" + td + "text-align:center;vertical-align:middle;white-space:nowrap;\">" + dd + "-" + m + "-" + y + "</td>";
-            return "<tr style=\"" + rowBg + "\">" + dateCellHtml + phieuCellHtml + "" + custCellHtml + "<td style=\"" + tdWrap + "\">" + r[3] + "</td><td style=\"" + td + "text-align:center;\">" + r[4] + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + r[5] + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[6]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[7]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + tdWrap + "\">" + noteDisplay + "</td></tr>";
+            return "<tr style=\"" + rowBg + "\">" + dateCellHtml + phieuCellHtml + "" + custCellHtml + "<td style=\"" + tdWrap + "\">" + tenSp + "</td><td style=\"" + td + "text-align:center;\">" + r[4] + "</td><td style=\"" + td + "text-align:center;font-weight:800;\">" + r[5] + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[6]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + td + "text-align:right;font-weight:700;\">" + Math.round(r[7]).toLocaleString('vi-VN', { timeZone: APP_TIME_ZONE }) + "</td><td style=\"" + tdWrap + "\">" + noteDisplay + "</td></tr>";
         }).join('') || "<tr><td colspan=\"9\" style=\"" + td + "text-align:center;color:#888;\">Kh\u00F4ng c\u00F3 d\u1EEF li\u1EC7u</td></tr>";
         const nhomMap = new Map();
         const thuTuNhom = THU_TU_HIEN_THI_NHOM.concat(['KHÁC']); // Thứ tự HIỂN THỊ - tách riêng khỏi thứ tự khớp nhóm
@@ -34431,8 +34438,40 @@ window.switchCustTab = function (t) {
 <script>
 // V550: tô màu báo cáo tổng hợp giống file Excel nhưng nhạt hơn (xem, in, tải ảnh, chia sẻ).
 // V560: các cách ghi "chưa thanh toán".
+// V585: tách ghi chú thành phần của khách (ship, TT, CK, COD...) và phần của sản phẩm.
+window.__tachGhiChu = function (note) {
+    const goc = String(note || '').normalize('NFC').replace(/(Đổi date\s*[-—]\s*)hỏng,\s*k/gi, '$1k').trim();
+    const laKhach = x => window.__laChuaTT(x) || /ship|viett?el|gửi|(chưa|đã)\s*(tt|ck)|thanh toán|chuyển khoản|tiền mặt|\bcod\b|công nợ/i.test(x);
+    const ds = goc.split(/[|;,]/).map(x => x.trim()).filter(Boolean);
+    const kh = ds.filter(laKhach);
+    return { kh, sp: kh.length ? ds.filter(x => !laKhach(x)).join(', ') : goc };
+};
+// Dòng không có tiền xuống cuối phiếu.
+window.__xepDong = function (items) {
+    const khong = i => (parseFloat(i.qty || 0) * parseFloat(i.price || 0)) > 0 ? 0 : 1;
+    return (items || []).slice().sort((a, b) => khong(a) - khong(b));
+};
+// V586: bản in A4 - chia lại cột bảng bán hàng và cho chữ xuống dòng trong ô (không đè ra ngoài).
+window.__htmlIn = function (content) {
+    const root = content.cloneNode(true);
+    const dat = (el, o) => Object.keys(o).forEach(k => el.style.setProperty(k, o[k], 'important'));
+    const tbl = root.querySelector('table[data-ban]');
+    if (tbl) {
+        const w = [11, 8, 13, 23, 6, 4.5, 9, 11, 14.5];
+        const cg = tbl.querySelector('colgroup') || tbl.insertBefore(document.createElement('colgroup'), tbl.firstChild);
+        cg.innerHTML = w.map(x => '<col style="width:' + x + '%">').join('');
+        tbl.querySelectorAll('th').forEach((c, i) => dat(c, { width: w[i] + '%', 'white-space': 'normal', 'font-size': '10.5px' }));
+        tbl.querySelectorAll('td, td *').forEach(c => dat(c, { 'white-space': 'normal', 'overflow-wrap': 'break-word', 'font-size': '10.5px' }));
+        // Ngày, số phiếu, số tiền giữ trên một dòng.
+        tbl.querySelectorAll('td, .tong-hd-tien').forEach(c => {
+            if (/^(\d{2}-\d{2}-\d{4}|PX\d+|-?[\d.,]+\s*đ?)$/.test(c.textContent.trim())) dat(c, { 'white-space': 'nowrap' });
+        });
+    }
+    return root.innerHTML;
+};
 window.__laChuaTT = function (t) {
     t = String(t).normalize('NFC').toLowerCase();
+    if (!/chưa|sau/.test(t)) t = t.replace(/trả\s*nợ/g, ''); // V585: "Trả nợ 28/12" là ghi chú hàng, không phải khách còn nợ
     if (/chưa\s*(tt|ck|thanh toán|trả)|(tt|ck|thanh toán|trả)\s*sau/.test(t)) return true;
     return /(^|[\s,.;|(\-])nợ($|[\s,.;|)\-])/.test(t) && !/đã\s*(tt|ck|thanh toán|trả)/.test(t);
 };
@@ -34459,12 +34498,16 @@ window.__toMauBaoCao = function (root) {
             i += n;
             if (phieu[0].cells.length < 9) continue;
             const oKhach = phieu[0].cells[2];
+            const tongHop = tbl.hasAttribute('data-ban'), nhanTT = oKhach.querySelector('.kh-tt');
+            const ttKhach = nhanTT ? nhanTT.textContent : '';
+            if (nhanTT) nhanTT.remove();
             const duyet = document.createTreeWalker(oKhach, NodeFilter.SHOW_TEXT);
             for (let n; (n = duyet.nextNode());) {
                 const gon = n.nodeValue.replace(/\([^)]*\)?/g, '').replace(/[-–,]?\s*(\+84|0)\d[\d.\s]{7,}/g, '').replace(/\s{2,}/g, ' ').trim();
                 if (gon) n.nodeValue = gon;
             }
             const khach = oKhach.textContent.trim();
+            if (nhanTT) oKhach.appendChild(nhanTT);
             let tong = '';
             const chung = []; // ghi chú giao hàng / thanh toán của cả phiếu
             const laChung = { test: x => window.__laChuaTT(x) || /ship|viett?el|gửi|(chưa|đã)\s*(tt|ck)|thanh toán|chuyển khoản|tiền mặt|\bcod\b|công nợ/i.test(x) };
@@ -34477,11 +34520,12 @@ window.__toMauBaoCao = function (root) {
                 if (laChung.test(rieng)) { if (!chung.includes(rieng)) chung.push(rieng); rieng = ''; }
                 const tien = so(r.cells[r.cells.length - 2].textContent);
                 const ten = r.cells[r.cells.length - 6].textContent;
-                return { oGhi, rieng, tien, gop: tien > 0 && !rieng && !/đổi date/i.test(ten) };
+                return { oGhi, rieng, tien, gop: tongHop || (tien > 0 && !rieng && !/đổi date/i.test(ten)) };
             });
             if (!tong) tong = ds.reduce((a, d) => a + d.tien, 0).toLocaleString('vi-VN') + 'đ';
             if (so(tong) === 0) continue;
-            if (chung.concat(ds.map(x => x.rieng)).some(t => window.__laChuaTT(t)))
+            if (nhanTT) nhanTT.style.color = window.__laChuaTT(ttKhach) ? '#c2410c' : /đã\s*(tt|ck|thanh toán)|viett?el|\bcod\b/i.test(ttKhach) ? '#008a20' : '#7e22ce';
+            if (chung.concat(ds.map(x => x.rieng), ttKhach).some(t => window.__laChuaTT(t)))
                 chuaTT.push([phieu[0].cells[0].textContent.trim(), phieu[0].cells[1].textContent.trim(), khach, tong]);
             ds.forEach(d => { d.oGhi.textContent = d.rieng; });
             const cum = [];
@@ -34559,7 +34603,8 @@ window.__toMauBaoCao = function (root) {
                 const doO = c => {
                     const cs = getComputedStyle(c);
                     but.font = Math.min(700, parseInt(cs.fontWeight, 10) || 400) + ' ' + (cs.fontSize || '13px') + ' "Segoe UI", Roboto, Arial, sans-serif';
-                    return but.measureText(c.textContent.trim()).width + (parseFloat(cs.paddingLeft) || 4) + (parseFloat(cs.paddingRight) || 4) + 10;
+                    const chu = c.querySelector('.kh-tt') ? Array.from(c.childNodes, n => n.textContent.trim()) : [c.textContent.trim()];
+                    return Math.max(...chu.map(t => but.measureText(t).width)) + (parseFloat(cs.paddingLeft) || 4) + (parseFloat(cs.paddingRight) || 4) + 10;
                 };
                 const can = Array.from(tbl.querySelectorAll('th'), doO);
                 rows.forEach(r => {
@@ -40805,3 +40850,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+
+<style id="v587-nhe">
+/* V587: chạy nhẹ - tắt kính mờ và nền chuyển động. Muốn bật lại: xoá nguyên khối style này. */
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i)::before, html.glass body:not(#_a):not(#_b):not(#_c):not(#_d):not(#_e):not(#_f):not(#_g):not(#_h):not(#_i)::before { animation: none !important; will-change: auto !important; }
+.lg-b1, .lg-b2, .lg-b3 { animation: none !important; }
+</style>
+
+<style id="v588-chuyen-trang">
+/* V588: chuyển trang hiện ngay, không chạy hiệu ứng. */
+.v391-in, #home-kpi-wrap div { animation: none !important; }
+</style>
+<script id="v588-js">window.__replayHomeMotion = function () {};</script>
