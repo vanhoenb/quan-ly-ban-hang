@@ -1536,6 +1536,67 @@ html body #sell-nsx-bar#sell-nsx-bar>button:not(.kl-xoa-gio){margin:0 0 0 auto!i
 setInterval(function(){var d=document.querySelector('#tt-sum>.tong');if(!d||innerWidth<768||!d.clientWidth)return;var a=d.firstElementChild,b=d.lastElementChild,c=38;
 b.style.setProperty('font-size',c+'px','important');while(c>22&&a.offsetWidth+b.offsetWidth+8>d.clientWidth)b.style.setProperty('font-size',(c-=2)+'px','important')},300);</script>
 
+<style id="v610-chon-thang">
+#ct-wrap{display:none}
+@layer v604{@media (min-width:768px){
+html body #ct-wrap#ct-wrap{display:inline-flex!important;align-items:center!important;gap:5px!important;vertical-align:middle!important}
+html body #chamcong-month.ct-an{display:none!important}
+html body #ct-wrap#ct-wrap button,html body #ct-pop#ct-pop button{appearance:none!important;margin:0!important;padding:0!important;box-shadow:none!important;background-image:none!important;text-shadow:none!important;backdrop-filter:none!important;transform:none!important;animation:none!important;box-sizing:border-box!important;cursor:pointer!important;text-align:center!important;box-sizing:border-box!important;cursor:pointer!important;text-align:center!important;font:700 14px/1 "Segoe UI",Roboto,Arial,sans-serif!important;border-radius:10px!important;border:1px solid #c7d2fe!important;background:#fff!important;color:#1e1b4b!important;transition:background .12s,border-color .12s!important}
+html body #ct-wrap#ct-wrap button:hover,html body #ct-pop#ct-pop button:hover{border-color:#6366f1!important;background:#eef2ff!important}
+html body #ct-wrap#ct-wrap button:focus-visible,html body #ct-pop#ct-pop button:focus-visible{outline:2px solid #6366f1!important;outline-offset:2px!important}
+html body #ct-wrap#ct-wrap button{height:38px!important;min-width:34px!important;font-size:18px!important}
+html body #ct-wrap#ct-wrap #ct-o{min-width:190px!important;font-size:14px!important;padding:0 14px!important}
+html body #ct-pop#ct-pop{position:fixed!important;z-index:100001!important;width:300px!important;padding:12px!important;border-radius:16px!important;background:#fff!important;border:1px solid #c7d2fe!important;box-shadow:0 16px 40px rgba(30,27,75,.25)!important}
+html body #ct-pop#ct-pop[hidden]{display:none!important}
+html body #ct-pop#ct-pop .h,html body #ct-pop#ct-pop .f{display:flex!important;justify-content:space-between!important;align-items:center!important}
+html body #ct-pop#ct-pop .h b{font:800 18px "Segoe UI",Arial,sans-serif!important;color:#1e1b4b!important}
+html body #ct-pop#ct-pop .h button{width:40px!important;height:34px!important;font-size:18px!important}
+html body #ct-pop#ct-pop .g{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:7px!important;margin:11px 0!important}
+html body #ct-pop#ct-pop .g button{height:40px!important}
+html body #ct-pop#ct-pop .g button.nay{border:2px solid #16a34a!important}
+html body #ct-pop#ct-pop .g button.on{background:#4f46e5!important;border-color:#4f46e5!important;color:#fff!important}
+html body #ct-pop#ct-pop .f button{height:32px!important;padding:0 14px!important;font-size:13px!important}
+html.dark body #ct-wrap#ct-wrap button,html.dark body #ct-pop#ct-pop button{background:#1a2050!important;border-color:#46519c!important;color:#e8eaff!important}
+html.dark body #ct-wrap#ct-wrap button:hover,html.dark body #ct-pop#ct-pop button:hover{background:#28306e!important;border-color:#8b93f8!important}
+html.dark body #ct-pop#ct-pop{background:#121742!important;border-color:#46519c!important;box-shadow:0 16px 40px rgba(0,0,0,.55)!important}
+html.dark body #ct-pop#ct-pop .h b{color:#fff!important}
+html.dark body #ct-pop#ct-pop .g button.nay{border-color:#22c55e!important}
+html.dark body #ct-pop#ct-pop .g button.on{background:#5b54f0!important;border-color:#a5b4fc!important;color:#fff!important}
+html body #ct-wrap#ct-wrap button::before,html body #ct-wrap#ct-wrap button::after,html body #ct-pop#ct-pop button::before,html body #ct-pop#ct-pop button::after{content:none!important;display:none!important}
+html body #ct-pop#ct-pop{background-image:none!important;backdrop-filter:none!important;opacity:1!important}
+html body #ct-pop#ct-pop .g button.on,html.dark body #ct-pop#ct-pop .g button.on{color:#fff!important;-webkit-text-fill-color:#fff!important}
+}}
+@media print{#ct-pop,#ct-wrap{display:none!important}}
+</style>
+<script id="v610-chon-thang-js">
+/* Ô chọn tháng chấm công: đổi năm bằng nút, 12 tháng hiện đủ, không phải cuộn (máy tính) */
+document.addEventListener('DOMContentLoaded',function(){
+var o=document.getElementById('chamcong-month');if(!o)return;
+var w=document.createElement('span');w.id='ct-wrap';
+w.innerHTML='<button type="button" id="ct-lui" title="Tháng trước">‹</button><button type="button" id="ct-o" aria-haspopup="dialog" aria-expanded="false"></button><button type="button" id="ct-toi" title="Tháng sau">›</button>';
+o.after(w);o.classList.add('ct-an');
+var p=document.createElement('div');p.id='ct-pop';p.hidden=true;p.setAttribute('role','dialog');p.setAttribute('aria-label','Chọn tháng chấm công');document.body.appendChild(p);
+var nut=w.querySelector('#ct-o'),nam;
+function nay(){var d=new Date();return[d.getFullYear(),d.getMonth()+1]}
+function dang(){var a=/^(\d{4})-(\d{2})$/.exec(o.value);return a?[+a[1],+a[2]]:nay()}
+function nhan(){var t=o.value?'📅 Tháng '+dang()[1]+'/'+dang()[0]:'📅 Chọn tháng';if(nut.textContent!==t)nut.textContent=t}
+function dong(){p.hidden=true;nut.setAttribute('aria-expanded','false')}
+function chon(y,m){var d=new Date(y,m-1,1),v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');dong();if(v===o.value)return;o.value=v;o.dispatchEvent(new Event('change',{bubbles:true}));nhan()}
+function ve(){var c=dang(),n=nay(),h='<div class="h"><button type="button" data-n="-1" title="Năm trước">«</button><b>Năm '+nam+'</b><button type="button" data-n="1" title="Năm sau">»</button></div><div class="g">';
+for(var i=1;i<=12;i++)h+='<button type="button" data-m="'+i+'" class="'+(nam===c[0]&&i===c[1]?'on ':'')+(nam===n[0]&&i===n[1]?'nay':'')+'">Thg '+i+'</button>';
+p.innerHTML=h+'</div><div class="f"><button type="button" data-k="truoc">Tháng trước</button><button type="button" data-k="nay">Tháng này</button></div>'}
+nut.addEventListener('click',function(){if(!p.hidden)return dong();nam=dang()[0];ve();p.hidden=false;nut.setAttribute('aria-expanded','true');var r=nut.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left,innerWidth-308))+'px';p.style.top=(r.bottom+262>innerHeight&&r.top>262?r.top-256:r.bottom+6)+'px'});
+w.querySelector('#ct-lui').addEventListener('click',function(){var c=dang();chon(c[0],c[1]-1)});
+w.querySelector('#ct-toi').addEventListener('click',function(){var c=dang();chon(c[0],c[1]+1)});
+p.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b)return;var d=b.dataset,n=nay();
+if(d.n){nam+=+d.n;ve();p.querySelector('[data-n="'+d.n+'"]').focus()}else if(d.m)chon(nam,+d.m);else if(d.k==='nay')chon(n[0],n[1]);else chon(n[0],n[1]-1)});
+document.addEventListener('click',function(e){if(!p.hidden&&!w.contains(e.target))dong()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!p.hidden){dong();nut.focus()}});
+addEventListener('scroll',dong,true);addEventListener('resize',dong);
+nhan();setInterval(function(){nhan();if(!p.hidden&&!nut.offsetParent)dong()},300);
+});
+</script>
+
 </head>
 <body class="bg-gray-100 dark:bg-slate-950 flex h-screen transition-colors duration-300">
 <div id="app-connectivity-status" aria-live="polite" style="position:fixed;right:12px;bottom:12px;z-index:99990;display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#ecfdf5;color:#166534;border:1px solid #86efac;box-shadow:0 5px 20px rgba(0,0,0,.12);backdrop-filter:blur(8px);">
@@ -7345,7 +7406,7 @@ function printChamCong() {
     function buildParttimeTableHtml() {
         // Sắp xếp theo ngày tăng dần khi in (đồng nhất với thứ tự hiển thị trên màn hình) -
         // dòng chưa có ngày bị đẩy xuống cuối.
-        const list = [...(window.chamCongState.parttime || [])].sort((a, b) => {
+        const list = (window.chamCongState.parttime || []).filter(e => String(e.name || '').trim() || e.morningIn || e.morningOut || e.afternoonIn || e.afternoonOut).sort((a, b) => {
             if (!a.date && !b.date)
                 return 0;
             if (!a.date)
@@ -7451,6 +7512,8 @@ function printChamCong() {
             '</table>' +
             summaryTableHtml;
     }
+    const ptHtml = buildParttimeTableHtml();
+    const coPT = !ptHtml.includes('Chưa có dữ liệu');
     const bodyHtml = '<div style="font-family:\'Times New Roman\',serif;padding:20px;color:#1a1a1a;">' +
         '<h1 style="text-align:center;font-size:18px;margin:0 0 4px;text-transform:uppercase;">HTX SẢN XUẤT VÀ KINH DOANH NÔNG SẢN THANH NGUYỄN</h1>' +
         buildTableHtml('attendance', 'BẢNG CHẤM CÔNG TẠI XƯỞNG') +
@@ -7466,9 +7529,9 @@ function printChamCong() {
         '<!-- page-break-before:always => bảng PART-TIME LUÔN nằm ở 1 TRANG IN RIÊNG BIỆT, không -->' +
         '<!-- chung trang với 2 bảng Chấm công + Tăng ca ở trên (kể cả khi 2 bảng trên còn dư chỗ -->' +
         '<!-- trên trang giấy) - lặp lại tiêu đề công ty và có dòng ký tên riêng cho trang này. -->' +
-        '<div style="font-family:\'Times New Roman\',serif;padding:20px;color:#1a1a1a;page-break-before:always;">' +
+        (coPT ? '<div data-cc-pt="1" style="font-family:\'Times New Roman\',serif;padding:20px;color:#1a1a1a;page-break-before:always;">' +
         '<h1 style="text-align:center;font-size:18px;margin:0 0 4px;text-transform:uppercase;">HTX SẢN XUẤT VÀ KINH DOANH NÔNG SẢN THANH NGUYỄN</h1>' +
-        buildParttimeTableHtml() +
+        ptHtml +
         '<div style="margin-top:36px;display:flex;justify-content:flex-end;">' +
         '<div style="text-align:center;min-width:180px;">' +
         '<p style="margin:0;font-weight:bold;">Người chấm công</p>' +
@@ -7476,7 +7539,7 @@ function printChamCong() {
         '<p style="margin:54px 0 0;font-weight:bold;">' + (nguoiCham || '') + '</p>' +
         '</div>' +
         '</div>' +
-        '</div>';
+        '</div>' : '');
     printReportDirect('Bảng chấm công ' + monthLabel, bodyHtml);
 }
 // Xuất Excel bảng chấm công (cả bảng chấm công hàng ngày lẫn bảng tăng ca trong cùng 1 file,
@@ -22675,8 +22738,26 @@ function printReportDirect(title, bodyHtml) {
             const tongHop = !isSoQuy && !!window.__tachBaoCao(clone);
             const ngayTai = d[2] + '-' + d[1] + '-' + d[0];
             if (!isSoQuy) window.__anSoPhieu(clone); // sau các bước nhận diện bảng theo chữ "Số phiếu"
+            // V607: bảng chấm công - tên tệp theo tháng, lề trên rộng hơn, part-time (nếu có) ra ảnh riêng.
+            const thang = /CHẤM CÔNG[^]*?THÁNG\s*(\d{1,2})\s*\/\s*(\d{4})/.exec(clone.textContent);
+            const chamCong = !isSoQuy && !tongHop && !!thang;
+            const oPT = chamCong ? clone.querySelector('[data-cc-pt]') : null;
+            if (chamCong) { // lề trên nằm BÊN TRONG khung viền để bảng được đẩy xuống
+                let khung = clone.querySelector('h1');
+                while (khung && khung !== clone && !parseFloat(getComputedStyle(khung).borderTopWidth)) khung = khung.parentElement;
+                khung = khung || clone;
+                khung.style.setProperty('padding-top', ((parseFloat(getComputedStyle(khung).paddingTop) || 0) + 48) + 'px', 'important');
+                // đúng tỉ lệ giấy A4 ngang (297 x 210) để in "đầy trang" không bị cắt 2 bên
+                khung.style.setProperty('box-sizing', 'border-box', 'important');
+                khung.style.setProperty('min-height', Math.ceil(clone.offsetWidth * 210 / 297) + 'px', 'important');
+            }
             const anh = [];
-            for (let k = 0; k < (phan ? 2 : 1); k++) {
+            for (let k = 0; k < (phan || oPT ? 2 : 1); k++) {
+                if (oPT) Array.from(oPT.parentElement.children).forEach(el => {
+                    if (el.tagName === 'STYLE') return;
+                    if ((el === oPT) === (k === 1)) el.style.removeProperty('display');
+                    else el.style.setProperty('display', 'none', 'important');
+                });
                 if (phan) {
                     phan[0].concat(phan[1]).forEach(el => el.style.removeProperty('display'));
                     phan[1 - k].forEach(el => el.style.setProperty('display', 'none', 'important'));
@@ -22705,7 +22786,7 @@ function printReportDirect(title, bodyHtml) {
                 scrollX: 0,
                 scrollY: 0
             });
-                anh.push({ canvas, ten: (phan ? (k ? 'Nhập Xuất Tồn' : 'Bán Hàng') + ' - ' + ngayTai : tongHop ? 'Báo Cáo Tổng Hợp - ' + ngayTai : goc) + '.png' });
+                anh.push({ canvas, ten: (phan ? (k ? 'Nhập Xuất Tồn' : 'Bán Hàng') + ' - ' + ngayTai : tongHop ? 'Báo Cáo Tổng Hợp - ' + ngayTai : chamCong ? 'Bảng Chấm Công ' + (k ? 'Part-time ' : '') + 'Tháng ' + thang[1] + '-' + thang[2] : goc) + '.png' });
             }
             if (bangNo && document.getElementById('report-preview-modal')?.dataset.bangNo === '1') {
                 let dauTrang = true;
